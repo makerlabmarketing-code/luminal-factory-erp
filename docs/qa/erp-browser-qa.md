@@ -58,6 +58,22 @@ agent-browser --session luminal-qa errors
 
 Người dùng tự đăng nhập trong phiên local; **không** đưa cookie, session storage, HAR hoặc screenshot tài chính lên repo public, GitHub Issue public hay workflow logs.
 
+## QA-008 · Fixture phân quyền API
+
+Chạy `npm test -- tests/qa008-role-fixtures.test.ts` để kiểm tra handler thật của
+Sổ thu chi và Công việc dự án với dữ liệu trong bộ nhớ. Bộ test dùng tài khoản
+giả lập Owner, Staff, Staff có quyền đọc tài chính và khách. Lớp quyết định quyền
+của ứng dụng chạy thật, còn hai client dữ liệu được thay bằng fixture chỉ đọc.
+
+- Khách và Staff thông thường bị chặn đọc/ghi Sổ thu chi. Người chỉ có quyền đọc
+  không thấy khoản đã hủy và không thể ghi. Owner xem được cả khoản đã hủy.
+- So quyền xem, tạo công việc theo danh tính. Staff chỉ nhận việc của mình,
+  kể cả ở đường dự phòng khi tính năng giao việc tắt. Thành viên đã bị thu hồi
+  bị chặn xem dự án.
+
+Kết quả chỉ áp dụng cho handler và quyết định quyền của ứng dụng. Nghiệm thu
+phiên đăng nhập độc lập và RLS của môi trường thử vẫn cần chạy riêng.
+
 ## Checklist tương tác ở bản đã đăng nhập
 
 - Kiểm tra tài khoản Owner: điều hướng, tab theo bàn phím, menu overflow, table loading/empty/error, panel focus/Escape, responsive.
