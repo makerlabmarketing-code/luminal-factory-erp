@@ -58,6 +58,15 @@ agent-browser --session luminal-qa errors
 
 Người dùng tự đăng nhập trong phiên local; **không** đưa cookie, session storage, HAR hoặc screenshot tài chính lên repo public, GitHub Issue public hay workflow logs.
 
+## Fixture bàn phím cho panel
+
+Chạy `node --test scripts/qa/erp-panel-focus.node.mjs` với cùng Chromium và
+`QA_PLAYWRIGHT_MODULE` như browser smoke. CI chạy fixture ở 1440×900 và 390×844 khi thay đổi panel/focus trong PR và khi chạy QA trên main.
+Fixture nạp trực tiếp `lib/modal-focus.ts` vào Chromium, chặn request mạng và tạo
+ca trường Nhân sự bị khóa trong lúc tải. Nó xác minh focus ban đầu, Tab,
+Shift+Tab, Escape và việc trả focus về nút mở panel. Nghiệm thu panel qua phiên
+Owner/Staff vẫn dùng checklist bên dưới.
+
 ## Checklist tương tác ở bản đã đăng nhập
 
 - Kiểm tra tài khoản Owner: điều hướng, tab theo bàn phím, menu overflow, table loading/empty/error, panel focus/Escape, responsive.
