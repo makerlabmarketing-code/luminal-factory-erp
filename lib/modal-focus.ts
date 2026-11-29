@@ -14,7 +14,8 @@ export function containModalFocus(root: HTMLElement, options: {
     .filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0 && !element.closest('[inert]'));
   const focusFirst = () => (targets()[0] ?? root).focus();
   const initial = options.initialFocus ? root.querySelector<HTMLElement>(options.initialFocus) : null;
-  (initial ?? targets()[0] ?? root).focus();
+  initial?.focus();
+  if (!initial || document.activeElement !== initial) focusFirst();
 
   const onFocus = (event: FocusEvent) => {
     if (isActive() && !root.contains(event.target as Node)) focusFirst();
