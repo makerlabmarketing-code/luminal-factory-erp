@@ -10,6 +10,10 @@ const storageState = process.env.QA_STORAGE_STATE_PATH;
 if (storageState && process.env.GITHUB_ACTIONS === 'true') {
   throw new Error('Authenticated QA is forbidden on public GitHub Actions runners. Use a private local session.');
 }
+const createPanels = new Map([
+  ['/admin/capital', { opener: 'Thêm Giao Dịch', title: 'Ghi sổ thu chi', action: 'Ghi sổ' }],
+  ['/admin/employees', { opener: 'Tạo nhân sự', title: 'Tạo hồ sơ nhân sự', action: 'Lưu' }],
+]);
 const routes = ['/login', '/admin/capital', '/admin/projects', '/admin/employees', '/admin/payroll', '/staff/tasks'];
 const viewports = [
   { name: 'desktop', width: 1440, height: 900 },
@@ -53,6 +57,10 @@ async function audit(page, route, viewport) {
     const authWall = /\/(login|auth)(\/|$)/.test(finalUrl.pathname) ||
       await page.locator('input[type="password"]').count() > 0;
     if (response.status() === 404) throw new Error('Unexpected 404 for ERP route');
+    const createPanel = storageState ? createPanels.get(route) : undefined;
+    if (createPanel && (denied || authWall)) {
+      throw new Error('Authenticated panel check requires a valid session with access to this page');
+    }
     if (!storageState && (route === '/login' || !denied)) {
       const loginHeading = await page.getByRole('heading', { name: /Đăng nhập ERP/i }).count() > 0;
       const emailField = await page.locator('input[type="email"]').count() > 0;
@@ -68,13 +76,14 @@ async function audit(page, route, viewport) {
     if (!storageState && !denied && overflowPx > 4) {
       throw new Error('Login form causes horizontal viewport overflow: ' + overflowPx + 'px');
     }
+    if (createPanel) await auditCreatePanel(page, createPanel);
+    if (!authWall && storageState && route === '/admin/capital') await auditLedger(page, label);
+    if (pageErrors.length) throw new Error('JavaScript exception: ' + pageErrors.join(' | '));
     observations.push({
       viewport: viewport.name, route, status: response.status(), finalPath: finalUrl.pathname,
       mode: denied ? 'access-denied' : authWall ? 'login-gated' : 'rendered',
-      overflowPx, consoleErrors: consoleErrors.slice(0, 3),
+      overflowPx, consoleErrors: consoleErrors.slice(0, 3), ...(createPanel && { createPanelChecked: true }),
     });
-    if (!authWall && storageState && route === '/admin/capital') await auditLedger(page, label);
-    if (pageErrors.length) throw new Error('JavaScript exception: ' + pageErrors.join(' | '));
   } catch (error) {
     problems.push({ viewport: viewport.name, route, message: clip(error.message), step: 'Open and inspect ' + route });
     if (!storageState && process.env.QA_CAPTURE_GUEST_SCREENSHOTS === '1') {
@@ -83,15 +92,34 @@ async function audit(page, route, viewport) {
   }
 }
 
-async function auditLedger(page, label) {
-  const button = page.getByRole('button', { name: /Thêm Giao Dịch/i }).first();
-  if (await button.isVisible().catch(() => false)) {
-    await button.click();
-    const dialog = page.getByRole('dialog');
-    await dialog.waitFor({ state: 'visible', timeout: 5000 });
-    await page.keyboard.press('Escape');
-    await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+async function auditCreatePanel(page, { opener, title, action }) {
+  const button = page.getByRole('button', { name: opener, exact: true });
+  await button.click({ timeout: 5000 });
+  const panel = page.getByRole('dialog', { name: title, exact: true });
+  await panel.waitFor({ state: 'visible', timeout: 5000 });
+  await panel.locator('footer').getByRole('button', { name: action, exact: true })
+    .waitFor({ state: 'visible', timeout: 5000 });
+  const isRightPanel = await panel.evaluate(async element => {
+    await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => {})));
+    const { top, right, bottom, left } = element.getBoundingClientRect();
+    return Math.abs(top) <= 2 && Math.abs(right - window.innerWidth) <= 2 &&
+      Math.abs(bottom - window.innerHeight) <= 2 && (window.innerWidth < 1024 || left > 2);
+  }, undefined, { timeout: 5000 });
+  if (!isRightPanel) throw new Error('Create form did not open as a full-height right-side panel');
+
+  await panel.getByRole('button', { name: 'Đóng panel', exact: true }).focus({ timeout: 5000 });
+  await page.keyboard.press('Shift+Tab');
+  if (!await panel.evaluate(element => element.contains(document.activeElement))) {
+    throw new Error('Keyboard focus escaped the open panel');
   }
+  await page.keyboard.press('Escape');
+  await panel.waitFor({ state: 'hidden', timeout: 5000 });
+  if (!await button.evaluate(element => element === document.activeElement)) {
+    throw new Error('Closing the panel did not restore focus to the opener');
+  }
+}
+
+async function auditLedger(page, label) {
   const boxes = page.locator('tbody input[type="checkbox"]');
   const count = await boxes.count();
   if (!count) return;
@@ -150,6 +178,7 @@ async function main() {
     '- Mode: ' + report.mode,
     '- Pages inspected: ' + observations.length,
     '- Failures: ' + problems.length,
+    ...(storageState ? ['- Create panels verified: ' + observations.filter(item => item.createPanelChecked).length] : []),
     '- IMPORTANT: guest smoke does not certify authenticated tab/menu/table/panel workflows.',
     '',
     ...problems.map(problem => '- FAIL ' + (problem.viewport || '') + ' ' + (problem.route || problem.step) + ': ' + problem.message),
