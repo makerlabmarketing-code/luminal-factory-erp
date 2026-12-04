@@ -1,5 +1,19 @@
 # Luminal Factory ERP Implementation Roadmap
 
+## 2026-12-04 — QA-004: ERP create-panel acceptance
+
+Production includes the right-side form conversion in #287 and the project-board
+create action in #286. Browser CI for production commit `b0bbb6f` passed in guest
+mode across four viewports. The local private-session check now requires access to
+Finance and Employees and verifies both create panels, including right alignment,
+visible footer actions and focus restoration. An expired session now fails the
+check instead of skipping it.
+
+Next acceptance is read-only with an authorized ERP session for panel checks,
+then the create/assign → submit → review flow in a designated QA project.
+Guest and offline checks do not certify an authenticated business workflow.
+See [browser QA](qa/erp-browser-qa.md).
+
 ## 2026-11-05 — E-012 concurrency acceptance continuation
 
 Added a dedicated read-only-permission CI job running the existing five overlapping
