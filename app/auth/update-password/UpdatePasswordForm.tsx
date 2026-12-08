@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, KeyRound, Mail, RefreshCcw } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import { ButtonLoadingState } from '@/component/GlobalLoading';
+import { LuminalLogo } from '@/component/LuminalLogo';
 import { supabase } from '@/utils/supabase/client';
 import { NO_WORKSPACE_PATH, validateNewPassword } from '@/utils/auth/flow';
 import {
@@ -31,7 +33,7 @@ export default function UpdatePasswordForm({ initialUrlState = {} }: UpdatePassw
   const [success, setSuccess] = useState('');
 
   const viewState = resolveUpdatePasswordViewState(
-    { error: initialError, errorCode: initialErrorCode },
+    { error: initialError, errorCode: initialErrorCode, mode },
     sessionStatus
   );
 
@@ -40,11 +42,11 @@ export default function UpdatePasswordForm({ initialUrlState = {} }: UpdatePassw
 
     async function checkSession() {
       const initialViewState = resolveUpdatePasswordViewState(
-        { error: initialError, errorCode: initialErrorCode },
+        { error: initialError, errorCode: initialErrorCode, mode },
         'checking'
       );
       if (initialViewState.shouldCleanUrl) {
-        router.replace(cleanUpdatePasswordUrl());
+        window.history.replaceState(null, '', cleanUpdatePasswordUrl(mode));
       }
 
       if (initialViewState.status === 'invalid') {
@@ -68,7 +70,7 @@ export default function UpdatePasswordForm({ initialUrlState = {} }: UpdatePassw
     return () => {
       isMounted = false;
     };
-  }, [initialError, initialErrorCode, router]);
+  }, [initialError, initialErrorCode, mode]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -115,17 +117,13 @@ export default function UpdatePasswordForm({ initialUrlState = {} }: UpdatePassw
   const disabled = saving;
 
   return (
-    <main className="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-slate-100 font-sans">
-      <section className="admin-card w-full max-w-sm space-y-5 p-6 sm:p-8">
+    <main className="flex min-h-screen items-center justify-center bg-slate-950 p-4 font-sans text-white">
+      <section className="admin-card luminal-brand-rim w-full max-w-sm space-y-5 p-6 sm:p-8">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 bg-blue-500/10 border border-blue-500/20 text-blue-400 rounded-2xl flex items-center justify-center mx-auto">
-            {viewState.status === 'invalid' ? (
-              <Mail className="w-5 h-5" />
-            ) : (
-              <KeyRound className="w-5 h-5" />
-            )}
+          <div className="flex justify-center">
+            <LuminalLogo size={64} />
           </div>
-          <h1 className="text-base font-bold">
+          <h1 className="text-xl font-bold tracking-tight">
             {mode === 'invite' ? 'Đặt mật khẩu lần đầu' : 'Đặt mật khẩu'}
           </h1>
           {viewState.status === 'valid' && (
@@ -134,26 +132,28 @@ export default function UpdatePasswordForm({ initialUrlState = {} }: UpdatePassw
         </div>
 
         {viewState.status === 'checking' && (
-          <p className="text-[11px] text-slate-400 text-center">Đang kiểm tra phiên đặt mật khẩu.</p>
+          <p role="status" className="text-xs text-slate-400 text-center">Đang kiểm tra phiên đặt mật khẩu.</p>
         )}
 
         {viewState.status === 'invalid' && (
           <div className="space-y-3">
-            <p className="text-[11px] text-red-400 text-center font-bold">
+            <p role="alert" className="text-xs text-red-400 text-center font-semibold">
               {viewState.message}
             </p>
             <Link
               href={viewState.resendHref}
-              className="w-full bg-blue-600 hover:bg-blue-700 font-bold text-xs p-3 rounded-xl transition flex items-center justify-center"
+              className="admin-button-primary w-full"
             >
               {mode === 'invite' ? 'Quay lại đăng nhập' : 'Gửi lại hướng dẫn'}
             </Link>
-            <Link
-              href={viewState.loginHref}
-              className="block text-center text-xs text-slate-400 hover:text-slate-100"
-            >
-              Quay lại đăng nhập
-            </Link>
+            {mode === 'recovery' && (
+              <Link
+                href={viewState.loginHref}
+                className="block text-center text-xs text-slate-400 hover:text-slate-100"
+              >
+                Quay lại đăng nhập
+              </Link>
+            )}
           </div>
         )}
 
@@ -201,23 +201,16 @@ export default function UpdatePasswordForm({ initialUrlState = {} }: UpdatePassw
               />
             </div>
 
-            {error && <p className="text-[11px] text-red-400 text-center font-bold">{error}</p>}
-            {success && <p className="text-[11px] text-emerald-400 text-center font-bold">{success}</p>}
+            {error && <p role="alert" className="text-xs text-red-400 text-center font-semibold">{error}</p>}
+            {success && <p role="status" className="text-xs text-emerald-400 text-center font-semibold">{success}</p>}
 
             <button
               type="submit"
               disabled={disabled}
-              className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 font-bold text-xs p-3 rounded-xl transition flex items-center justify-center gap-1"
+              className="admin-button-primary w-full"
             >
-              {saving ? <RefreshCcw className="w-3.5 h-3.5 animate-spin" /> : null}
-              {saving ? 'Đang lưu' : 'Lưu mật khẩu'}
+              <ButtonLoadingState loading={saving} loadingText="Đang lưu..." idleText="Lưu mật khẩu" />
             </button>
-            {saving && (
-              <p className="text-[11px] text-slate-400 text-center flex items-center justify-center gap-1">
-                <RefreshCcw className="w-3.5 h-3.5 animate-spin" />
-                Đang lưu mật khẩu.
-              </p>
-            )}
           </form>
         )}
       </section>
