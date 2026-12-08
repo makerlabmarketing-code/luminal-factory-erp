@@ -21,10 +21,5 @@ export default async function SharedLoginPage(props: SharedLoginPageProps) {
     redirect(`/auth/workspace-redirect${query}`);
   }
 
-  return (
-    <AdminLoginForm
-      message="Vui lòng đăng nhập bằng tài khoản ERP."
-      nextPath={nextPath}
-    />
-  );
+  return <AdminLoginForm nextPath={nextPath} />;
 }
