@@ -31,7 +31,9 @@ Read `references/supabase-contract.md` when changing Supabase clients, environme
 
 ### UI
 
-Read `references/ui-rules.md` when changing ERP admin UI, Staff Portal UI, application shell, page patterns, dashboards, production state presentation, tables, forms, responsive behavior, accessibility, Vietnamese interface copy, shared label sources, or when applying UI UX Pro Max recommendations.
+Read [DESIGN.md](../../../DESIGN.md) for visual tokens and component usage and [ERP UI rules](references/ui-rules.md) for admin and Staff Portal interaction, responsive behavior, accessibility, and Vietnamese copy.
+
+Use the [ERP UI review](../luminal-erp-ui-review/SKILL.md) for visual audits and changes involving workflow states, tables, or side panels.
 
 ### Coding
 

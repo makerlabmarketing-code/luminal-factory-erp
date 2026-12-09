@@ -34,13 +34,9 @@ Treat installed third-party skills as read-only dependencies unless explicitly f
 
 ---
 
-## Interface Language
+## Interface Design and Language
 
-Interface language rules live in:
-
-```
-.agents/skills/luminal-erp/references/ui-rules.md
-```
+Use [DESIGN.md](DESIGN.md) for visual tokens and component usage. Use the [ERP UI rules](.agents/skills/luminal-erp/references/ui-rules.md) for Vietnamese copy, interaction patterns, and accessibility. Route design reviews through the Luminal ERP skill.
 
 ---
 
@@ -83,7 +79,7 @@ Typical routing:
 | Project Workflow | workflow references |
 | Finance | finance references |
 | Inventory | inventory references |
-| UI | ui-rules.md |
+| UI | DESIGN.md and ui-rules.md |
 | Browser QA | docs/qa/erp-browser-qa.md |
 | Supabase/Auth/RLS | supabase-contract.md |
 | Validation / Reporting | workflow.md |
