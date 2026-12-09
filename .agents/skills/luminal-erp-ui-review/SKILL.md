@@ -19,12 +19,11 @@ role to evaluate the screen before considering visual changes.
    restoration on close, internal scroll, and access to Lưu/Hủy. Exercise
    validation and failed save with local fixtures or a test environment. Include
    a narrow layout and long Vietnamese labels when relevant.
-3. **Verify findings.** Use the console and code to confirm each issue. If an
-   approved Impeccable CLI is available, its
-   [detector](https://github.com/pbakaus/impeccable) can check selected source
-   files or a local fixture. Use the in-repo browser harness for role-specific
-   states. A guest login screen qualifies only as guest evidence. Record the
-   authenticated state as unverified when a suitable session or fixture is missing.
+3. **Verify findings.** Use the [Design QA guide](../../../docs/qa/design-qa.md)
+   for the locked Impeccable, DESIGN.md, Playwright/axe, and Lighthouse tools.
+   Confirm findings in the correct operational state. Use a private local
+   session or fixture for authenticated axe checks. Public login scans provide
+   guest evidence only. Record unavailable authenticated coverage explicitly.
 4. **Apply approved fixes and compare.** Reuse existing page, table, field,
    status, and drawer primitives. Capture before and after under the same role
    and viewport, using sample data or sanitized evidence. Report task impact,

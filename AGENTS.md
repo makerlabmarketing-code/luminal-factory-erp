@@ -36,7 +36,7 @@ Treat installed third-party skills as read-only dependencies unless explicitly f
 
 ## Interface Design and Language
 
-Use [DESIGN.md](DESIGN.md) for visual tokens and component usage. Use the [ERP UI rules](.agents/skills/luminal-erp/references/ui-rules.md) for Vietnamese copy, interaction patterns, and accessibility. Route design reviews through the Luminal ERP skill.
+Use [DESIGN.md](DESIGN.md) for visual tokens and component usage. Use the [ERP UI rules](.agents/skills/luminal-erp/references/ui-rules.md) for Vietnamese copy, interaction patterns, and accessibility. Route design reviews through the Luminal ERP skill. Use the [Design QA guide](docs/qa/design-qa.md) for repeatable checks.
 
 ---
 

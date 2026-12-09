@@ -91,6 +91,8 @@ Reuse the existing page header, table, button, and field primitives. Compose
 data-entry drawers with `AdminSidePanel` and follow the form contract in the ERP
 UI rules. Use the shared status labels and existing Lucide icons.
 
+Review changes against the existing [Design QA workflow](docs/qa/design-qa.md).
+
 ## Do's and Don'ts
 
 - Use one visually dominant action per toolbar or form.

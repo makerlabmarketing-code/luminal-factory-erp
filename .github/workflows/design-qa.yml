@@ -1,0 +1,61 @@
+name: Design QA
+
+on:
+  push:
+    branches: [main]
+    paths: &design_paths
+      - DESIGN.md
+      - AGENTS.md
+      - '.agents/skills/**'
+      - '.github/workflows/design-qa.yml'
+      - 'tools/design-qa/**'
+      - 'app/admin/capital/**'
+  pull_request:
+    branches: [main]
+    paths: *design_paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  design:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tools/design-qa/package-lock.json
+
+      - name: Install locked design QA tools
+        run: npm ci --prefix tools/design-qa --ignore-scripts --no-audit --no-fund
+
+      - name: Validate the design record
+        run: npm run lint --prefix tools/design-qa
+
+      - name: Review source findings on the pilot surfaces
+        run: |
+          status=0
+          npm run --silent --prefix tools/design-qa detect -- --json app/admin/capital component/AdminSidePanel.tsx > "$RUNNER_TEMP/luminal-design-findings.json" || status=$?
+          if [[ "$status" != 0 && "$status" != 2 ]]; then exit "$status"; fi
+          jq -e 'type == "array"' "$RUNNER_TEMP/luminal-design-findings.json" >/dev/null
+          {
+            echo '### Impeccable source review'
+            echo
+            jq -r 'group_by(.antipattern)[] | "- \(.[0].antipattern): \(length)"' "$RUNNER_TEMP/luminal-design-findings.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Measure the public pages with Lighthouse
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          npm run lighthouse --prefix tools/design-qa
+          {
+            echo '### Lighthouse performance (representative runs)'
+            echo
+            jq -r '.[] | select(.isRepresentativeRun) | "- \(.url) · \((.summary.performance * 100) | round)/100"' tools/design-qa/reports/lighthouse/manifest.json
+          } >> "$GITHUB_STEP_SUMMARY"

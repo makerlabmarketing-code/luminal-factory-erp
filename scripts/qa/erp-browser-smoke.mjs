@@ -1,6 +1,6 @@
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const origin = new URL(process.env.QA_BASE_URL || 'https://erp.luminalfactory.com');
 if (origin.protocol !== 'https:' || origin.hostname !== 'erp.luminalfactory.com' || origin.username || origin.password) {
@@ -23,7 +23,7 @@ const problems = [];
 const startedAt = new Date().toISOString();
 const clip = value => String(value || '').replace(/https?:\/\/\S+/g, '[url]').slice(0, 220);
 
-async function audit(page, route, viewport) {
+async function audit(page, route, viewport, inspectAccessibility) {
   const label = viewport.name + ' ' + route;
   const pageErrors = [];
   const consoleErrors = [];
@@ -68,12 +68,18 @@ async function audit(page, route, viewport) {
     if (!storageState && !denied && overflowPx > 4) {
       throw new Error('Login form causes horizontal viewport overflow: ' + overflowPx + 'px');
     }
-    observations.push({
+    const observation = {
       viewport: viewport.name, route, status: response.status(), finalPath: finalUrl.pathname,
       mode: denied ? 'access-denied' : authWall ? 'login-gated' : 'rendered',
       overflowPx, consoleErrors: consoleErrors.slice(0, 3),
-    });
-    if (!authWall && storageState && route === '/admin/capital') await auditLedger(page, label);
+    };
+    observations.push(observation);
+    if (route === '/login' && !storageState && !denied && inspectAccessibility) {
+      observation.loginAccessibility = await inspectAccessibility(page);
+    }
+    if (!authWall && storageState && route === '/admin/capital') {
+      observation.ledgerPanelAccessibility = await auditLedger(page, label, inspectAccessibility);
+    }
     if (pageErrors.length) throw new Error('JavaScript exception: ' + pageErrors.join(' | '));
   } catch (error) {
     problems.push({ viewport: viewport.name, route, message: clip(error.message), step: 'Open and inspect ' + route });
@@ -83,18 +89,22 @@ async function audit(page, route, viewport) {
   }
 }
 
-async function auditLedger(page, label) {
+async function auditLedger(page, label, inspectAccessibility) {
+  let panelAccessibility;
   const button = page.getByRole('button', { name: /Thêm Giao Dịch/i }).first();
   if (await button.isVisible().catch(() => false)) {
     await button.click();
     const dialog = page.getByRole('dialog');
     await dialog.waitFor({ state: 'visible', timeout: 5000 });
+    if (inspectAccessibility) {
+      panelAccessibility = await inspectAccessibility(page, '[role="dialog"][aria-modal="true"]');
+    }
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden', timeout: 5000 });
   }
   const boxes = page.locator('tbody input[type="checkbox"]');
   const count = await boxes.count();
-  if (!count) return;
+  if (!count) return panelAccessibility;
   await boxes.first().check();
   const toolbar = page.getByRole('region', { name: 'Công cụ giao dịch đã chọn' });
   await toolbar.getByText('1 giao dịch đã chọn').waitFor({ state: 'visible', timeout: 5000 });
@@ -107,15 +117,23 @@ async function auditLedger(page, label) {
   }
   await toolbar.getByRole('button', { name: 'Bỏ chọn' }).click();
   if (await page.locator('tbody input[type="checkbox"]:checked').count()) throw new Error('Selection not cleared');
+  return panelAccessibility;
 }
 
 async function main() {
   await mkdir(outputDir, { recursive: true });
-  const playwrightPath = path.resolve(process.env.QA_PLAYWRIGHT_MODULE || 'node_modules/playwright/index.mjs');
+  const playwrightPath = path.resolve(process.env.QA_PLAYWRIGHT_MODULE ||
+    fileURLToPath(new URL('../../tools/design-qa/node_modules/playwright/index.mjs', import.meta.url)));
   let browser;
   try {
     const { chromium } = await import(pathToFileURL(playwrightPath).href);
-    browser = await chromium.launch({ headless: true });
+    const inspectAccessibility = process.env.QA_ACCESSIBILITY === '1'
+      ? (await import('../../tools/design-qa/accessibility.mjs')).inspectAccessibility
+      : undefined;
+    browser = await chromium.launch({
+      headless: true,
+      executablePath: process.env.QA_CHROMIUM_EXECUTABLE || undefined,
+    });
     for (const viewport of viewports) {
       const context = await browser.newContext({
         viewport: { width: viewport.width, height: viewport.height },
@@ -132,7 +150,7 @@ async function main() {
       });
       for (const route of routes) {
         const page = await context.newPage();
-        await audit(page, route, viewport);
+        await audit(page, route, viewport, inspectAccessibility);
         await page.close();
       }
       await context.close();
@@ -155,7 +173,14 @@ async function main() {
     ...problems.map(problem => '- FAIL ' + (problem.viewport || '') + ' ' + (problem.route || problem.step) + ': ' + problem.message),
     '',
   ].join('\n');
-  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+  const accessibilitySummary = observations
+    .filter(observation => observation.loginAccessibility)
+    .map(({ viewport, loginAccessibility: { violations, needsReview } }) =>
+      `- axe /login ${viewport}: ${violations.map(({ id, count }) => `${id} (${count})`).join(', ') || 'no violations'}; ${needsReview.length} rules need manual review.`)
+    .join('\n');
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, summary + accessibilitySummary + '\n');
+  }
   process.stdout.write(summary);
   if (problems.length) process.exitCode = 1;
 }

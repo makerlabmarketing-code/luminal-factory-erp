@@ -357,3 +357,6 @@ No success, warning, validation, or error message may appear behind a modal, dra
 All user-facing messages must be clear Vietnamese messages and must not expose raw infrastructure errors.
 
 Do not treat Phosphor icons as mandatory. Prefer Lucide, Shadcn UI, Radix UI, and Efferd-inspired structure according to repository guidance.
+
+Use the [Design QA guide](../../../../docs/qa/design-qa.md) for the pinned tools,
+browser evidence, and performance checks.
