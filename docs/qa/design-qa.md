@@ -35,7 +35,7 @@ Khi môi trường thiếu MCP cho trình duyệt, dùng Playwright theo [hướ
 ```bash
 npm ci --prefix tools/design-qa --ignore-scripts --no-audit --no-fund
 npm run lint --prefix tools/design-qa
-npm run detect --prefix tools/design-qa -- app/admin/capital component/AdminSidePanel.tsx
+npm run detect --prefix tools/design-qa -- app component
 npm run lighthouse --prefix tools/design-qa
 ```
 
@@ -43,7 +43,9 @@ Lighthouse cần Chrome hoặc Chromium cài sẵn. Có thể đặt `CHROME_PAT
 binary trên máy chạy. Bộ đo chạy ba lượt mỗi URL cho trang đăng nhập ERP, chỉ lưu
 HTML, JSON và manifest vào `tools/design-qa/reports/lighthouse`. Workflow
 **Design QA** tự kiểm tra tài liệu và quét mẫu khi các đường dẫn liên quan thay
-đổi. Dùng **Run workflow** để đo Lighthouse và xem điểm giữa ba lượt ở phần
+đổi. Lượt quét bao phủ trang và component dùng chung, rồi in nhóm phát hiện
+vào Summary. Xác nhận màu chữ và viền ở đúng trạng thái đã render trước khi sửa.
+Dùng **Run workflow** để đo Lighthouse và xem điểm giữa ba lượt ở phần
 Summary của GitHub Actions. Dùng cùng môi trường chạy để so sánh kết quả.
 
 Smoke ERP chạy axe trên trang đăng nhập ở bốn viewport. Phiên local có xác thực có thể quét panel Sổ thu chi đang mở. Báo cáo `.qa-browser-results/report.json` chỉ ghi mã rule, mức độ và số phần tử, không ghi HTML hay dữ liệu phiên. Xem [Browser QA](erp-browser-qa.md) để chạy smoke và chuẩn bị phiên local.

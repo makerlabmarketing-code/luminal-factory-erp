@@ -53,7 +53,7 @@ export default function AdminSidePanel({
         aria-describedby={description ? descriptionId : undefined}
         aria-busy={busy}
         tabIndex={-1}
-        className={`admin-side-panel flex h-full min-h-0 w-full flex-col border-slate-700 bg-slate-900 text-slate-100 shadow-2xl sm:border-l ${wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'}`}
+        className={`admin-side-panel flex h-full min-h-0 w-full flex-col shadow-2xl sm:border-l ${wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'}`}
       >
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-800 px-4 py-4 sm:px-6">
           <div className="min-w-0">

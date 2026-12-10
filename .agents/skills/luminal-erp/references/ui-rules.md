@@ -344,6 +344,13 @@ Use Lucide icons where they fit the existing repository guidance. Do not introdu
 
 ## UI Review
 
+Use the color and radius roles in [DESIGN.md](../../../../DESIGN.md) before
+adding a local value. Check controls, badges, cards, tables, and panels across
+workspaces. Compare text hierarchy, spacing, contrast, and default, hover,
+focus, disabled, loading, empty, and error states where applicable. Use
+phone, tablet, and desktop widths. Check keyboard order and the visibility
+of the primary action when a panel body scrolls.
+
 Use the [ERP UI review](../../luminal-erp-ui-review/SKILL.md) for evidence and browser coverage. Treat UI UX Pro Max and reference sites as advisory inputs under `AGENTS.md`. Select web ERP patterns that support the current workflow, data density, and approved vocabulary.
 
 ## Global Overlay and Notification Rule

@@ -9,7 +9,9 @@ on:
       - '.agents/skills/**'
       - '.github/workflows/design-qa.yml'
       - 'tools/design-qa/**'
-      - 'app/admin/capital/**'
+      - 'app/**/*.css'
+      - 'app/**/*.tsx'
+      - 'component/**'
   pull_request:
     branches: [main]
     paths: *design_paths
@@ -38,10 +40,10 @@ jobs:
       - name: Validate the design record
         run: npm run lint --prefix tools/design-qa
 
-      - name: Review source findings on the pilot surfaces
+      - name: Review ERP source findings
         run: |
           status=0
-          npm run --silent --prefix tools/design-qa detect -- --json app/admin/capital component/AdminSidePanel.tsx > "$RUNNER_TEMP/luminal-design-findings.json" || status=$?
+          npm run --silent --prefix tools/design-qa detect -- --json app component > "$RUNNER_TEMP/luminal-design-findings.json" || status=$?
           if [[ "$status" != 0 && "$status" != 2 ]]; then exit "$status"; fi
           jq -e 'type == "array"' "$RUNNER_TEMP/luminal-design-findings.json" >/dev/null
           {

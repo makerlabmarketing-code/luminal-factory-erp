@@ -8,13 +8,19 @@ colors:
   text: "#E2E8F0"
   textMuted: "#94A3B8"
   primary: "#2563EB"
+  actionHover: "#1D4ED8"
   actionText: "#FFFFFF"
+  outline: "#64748B"
+  outline-variant: "#1E293B"
+  primary-bright: "#60A5FA"
 typography:
   body:
     fontFamily: "ui-sans-serif, system-ui, sans-serif"
 rounded:
+  detail: "0.25rem"
   control: "0.5rem"
   surface: "0.75rem"
+  pill: "999px"
 spacing:
   pageInset: "1rem"
 components:
@@ -33,10 +39,16 @@ components:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.actionText}"
     rounded: "{rounded.control}"
+  primaryActionHover:
+    backgroundColor: "{colors.actionHover}"
+    textColor: "{colors.actionText}"
+    rounded: "{rounded.control}"
   tableShell:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
     rounded: "{rounded.surface}"
+  statusBadge:
+    rounded: "{rounded.pill}"
 ---
 
 ## Overview
@@ -54,11 +66,14 @@ when the corresponding live value changes.
 
 ## Colors
 
-Use navy for the canvas and slate for working surfaces. Reserve primary blue
-for the main action and use `--admin-accent` for keyboard focus. Use the
-`--luminal-rim-muted` and `--luminal-rim-control` tokens for shell and control
-edges. Use semantic status colors with Vietnamese labels and keep
-`--luminal-resin-cyan` limited to brand or active cues.
+Use navy for the canvas and slate for working surfaces. Reserve
+`--admin-action` for the main action. Use `--admin-focus` (`primary-bright`)
+for keyboard focus, `--admin-control-border` (`outline`) for field and
+secondary-control boundaries and `--admin-surface-border`
+(`outline-variant`) for quiet surface edges. Use the Luminal rim
+tokens for shell accents. Across Luminal, blue denotes information, green
+success, amber warning, and red errors. Pair these states with Vietnamese
+labels and keep resin cyan for brand or active cues.
 
 ## Typography
 
@@ -82,8 +97,16 @@ readable above it through the established portal.
 
 ## Shapes
 
-Use the existing small control radius and a moderate radius for cards and
-tables. Reserve pill shapes for compact badges and similar status cues.
+| Role | CSS token | Use |
+| --- | --- | --- |
+| Detail | `--radius-detail` | Small artwork or a rounded track |
+| Control | `--radius-control` | Button, input, select, and row action |
+| Surface | `--radius-surface` | Card, table shell, dialog, and nested form section |
+| Pill | `--radius-pill` | Status badge and compact count |
+
+Full-height right-side editors sit flush against the viewport. Use the surface
+radius for their inset groups. Commerce's feature radius is reserved for its
+editorial frames.
 
 ## Components
 

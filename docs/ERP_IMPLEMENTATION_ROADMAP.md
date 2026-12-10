@@ -1,5 +1,12 @@
 # Luminal Factory ERP Implementation Roadmap
 
+## 2026-12-10 — Shared design tokens
+
+[DESIGN.md](../DESIGN.md) maps the radius and color roles for common buttons,
+fields, badges, card and table shells, and right-side editors. Design QA scans
+ERP pages and shared components. Apply these roles when implementing the
+Ledger panel accessibility and Kanban layout proposals.
+
 ## 2026-11-05 — E-012 concurrency acceptance continuation
 
 Added a dedicated read-only-permission CI job running the existing five overlapping
