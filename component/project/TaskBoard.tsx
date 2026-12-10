@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import styles from './TaskBoard.module.css';
 import AdminSidePanel from '@/component/AdminSidePanel';
 import { STAFF_TASK_LABELS } from '@/lib/staff-task-actions';
 import { dropStatus, TASK_BOARD_COLUMNS } from '@/lib/task-board';
@@ -70,7 +71,7 @@ export default function TaskBoard({ cards, getTransitions, onMove, onRefresh, co
         <span role="status">{connected ? 'Đồng bộ trực tiếp' : 'Đồng bộ thủ công'}</span>
         <button type="button" onClick={() => void onRefresh()} disabled={saving} className="admin-button-secondary">Làm mới bảng</button>
       </div>
-      <div className="flex min-w-0 items-start gap-3 overflow-x-auto pb-3" aria-label="Bảng công việc">
+      <div className={styles.track} role="region" aria-label="Các cột công việc" tabIndex={0}>
         {TASK_BOARD_COLUMNS.map(column => {
           const columnCards = cards.filter(card => column.statuses.includes(card.status));
           const target = dragging && dropStatus(dragging.status, column.statuses, getTransitions(dragging));
@@ -87,8 +88,8 @@ export default function TaskBoard({ cards, getTransitions, onMove, onRefresh, co
                 if (target === 'REVISION_REQUIRED' || target === 'BLOCKED' || target === 'CANCELLED') select(dragging, target);
                 else void move(dragging, target, '');
               }}
-              className={`w-56 shrink-0 rounded-xl border bg-slate-950/70 p-2.5 ${highlightedColumn === column.id && target ? 'border-blue-400' : 'border-slate-800'}`}>
-              <h3 className="mb-2 flex items-center justify-between gap-2 px-1 text-xs font-semibold text-slate-200">{column.title}<span className="text-slate-400">{columnCards.length}</span></h3>
+              className={styles.column} data-drop-active={highlightedColumn === column.id && Boolean(target)}>
+              <h3 className="mb-2 flex items-center justify-between gap-2 px-1 text-xs font-semibold text-slate-200">{column.title}<span className={styles.count}>{columnCards.length}</span></h3>
               <ul className="min-h-20 space-y-2">
                 {columnCards.map(card => (
                   <li key={card.id}>
@@ -96,7 +97,7 @@ export default function TaskBoard({ cards, getTransitions, onMove, onRefresh, co
                       onDragStart={event => { event.dataTransfer.setData('text/plain', String(card.id)); event.dataTransfer.effectAllowed = 'move'; setDragging(card); }}
                       onDragEnd={() => { setDragging(null); setHighlightedColumn(undefined); }}
                       onClick={() => select(card)} disabled={saving}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-900 p-3 text-left text-xs hover:border-slate-500 disabled:opacity-60">
+                      className={styles.card}>
                       <span className="block break-words font-semibold text-slate-100">{card.title}</span>
                       <span className="mt-1 block break-words text-slate-400">{card.assignee || 'Chưa phân công'}{card.phase ? ` · ${card.phase}` : ''}</span>
                       {card.deadline && <span className="mt-1 block text-slate-400">Hạn {card.deadline.slice(0, 10).split('-').reverse().join('/')}</span>}
