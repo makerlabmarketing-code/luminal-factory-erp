@@ -1,4 +1,4 @@
-import { ADMIN_DASHBOARD_PATH, UPDATE_PASSWORD_PATH, type AuthPasswordMode } from './flow';
+import { buildUpdatePasswordRedirectPath, UPDATE_PASSWORD_PATH, type AuthPasswordMode } from './flow';
 
 export const INVALID_RECOVERY_LINK_MESSAGE =
   'Link đặt lại mật khẩu đã hết hạn hoặc không hợp lệ.';
@@ -6,7 +6,7 @@ export const INVALID_INVITE_LINK_MESSAGE =
   'Liên kết mời đã hết hạn hoặc không hợp lệ.';
 export const UNVERIFIED_LINK_MESSAGE = 'Liên kết chưa được xác minh.';
 export const RESEND_PASSWORD_RECOVERY_PATH = '/auth/forgot-password';
-export const LOGIN_PATH = ADMIN_DASHBOARD_PATH;
+export const LOGIN_PATH = '/login';
 
 export type RecoverySessionStatus = 'checking' | 'valid' | 'invalid';
 
@@ -45,7 +45,7 @@ export function resolveUpdatePasswordViewState(
       status: 'invalid',
       message: mode === 'invite' ? INVALID_INVITE_LINK_MESSAGE : INVALID_RECOVERY_LINK_MESSAGE,
       showForm: false,
-      resendHref: RESEND_PASSWORD_RECOVERY_PATH,
+      resendHref: mode === 'invite' ? LOGIN_PATH : RESEND_PASSWORD_RECOVERY_PATH,
       loginHref: LOGIN_PATH,
       shouldCleanUrl: hasUrlError,
     };
@@ -81,6 +81,6 @@ export function resolveUpdatePasswordViewState(
   };
 }
 
-export function cleanUpdatePasswordUrl(): string {
-  return UPDATE_PASSWORD_PATH;
+export function cleanUpdatePasswordUrl(mode: AuthPasswordMode = 'recovery'): string {
+  return mode === 'invite' ? buildUpdatePasswordRedirectPath(mode) : UPDATE_PASSWORD_PATH;
 }
