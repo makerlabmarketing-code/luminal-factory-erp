@@ -60,6 +60,8 @@ For every **non-trivial ERP task**:
 
 3. Read **only the smallest relevant reference set**.
 
+When skill discovery is unavailable, open the relevant `SKILL.md` directly and follow its references from the original directory. See the [Design QA guide](docs/qa/design-qa.md) for entry points and shared commands.
+
 Never load every reference document unless explicitly requested.
 
 ---
@@ -142,7 +144,7 @@ Avoid unnecessary context expansion.
 
 ## Work Priority Policy
 
-Codex must select work using this priority order:
+Select work using this priority order:
 
 1. P0 production blockers
 2. P1 newly actionable Code Review findings
@@ -379,7 +381,7 @@ or when validation fails:
 
 ## Git Delivery Policy
 
-For approved implementation work, Codex may, after every repository validation gate passes:
+For approved implementation work, the agent may, after every repository validation gate passes:
 
 - commit
 - push the current feature branch through approved GitHub tooling
@@ -390,7 +392,7 @@ Successful branch push and pull request creation count as completed delivery onl
 
 `AUTO_MERGE_UNAVAILABLE` is a delivery limitation, not an implementation blocker.
 
-Codex must never push or merge directly to `main`; protected branch rules own the merge.
+Keep `main` protected and deliver all changes through pull requests.
 
 Required gates:
 
@@ -434,13 +436,13 @@ If any stop condition occurs:
 
 ## Supabase Database Connectivity and GitHub Migration Delivery
 
-Codex Cloud must not require direct PostgreSQL TCP connectivity for repository progress.
+Continue repository work when the execution environment lacks direct PostgreSQL TCP connectivity.
 
 When the Supabase Session Pooler host, port, username, project reference, and IPv4 resolution have been confirmed but outbound PostgreSQL TCP attempts fail with `Network is unreachable`, record `DATABASE_TCP_UNAVAILABLE`. This is an execution-environment limitation, not a Supabase credential failure, IPv6 configuration failure, repository defect, or malformed Session Pooler URL.
 
-If Codex Cloud cannot reach PostgreSQL because database TCP is unavailable, the network is unreachable, IPv6 resolution fails, a firewall blocks access, or the cloud sandbox restricts outbound database connections:
+If the execution environment cannot reach PostgreSQL because database TCP is unavailable, the network is unreachable, IPv6 resolution fails, a firewall blocks access, or the sandbox restricts outbound database connections:
 
-- do not repeatedly retry `psql`, `supabase db push`, `supabase db query`, or pooler probes from Codex Cloud;
+- do not repeatedly retry `psql`, `supabase db push`, `supabase db query`, or pooler probes from that environment;
 - do not repeatedly retry direct PostgreSQL connections;
 - prefer the Supabase GitHub Integration, Management API, CLI metadata, and read-only validation where available;
 - prepare forward SQL, rollback SQL, validation SQL, compatibility/backfill artifacts, documentation, tests, roadmap updates, handoff updates, and remediation records inside the active implementation slice whenever possible;
@@ -449,7 +451,7 @@ If Codex Cloud cannot reach PostgreSQL because database TCP is unavailable, the 
 - never expose access tokens, database passwords, connection strings, or `.pgpass` contents;
 - keep `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` as setup-only secrets, not ordinary environment variables.
 
-When the Supabase GitHub Integration is configured, treat it as the canonical production migration delivery workflow. For a complete reviewed package, prepare forward SQL, rollback, validation, compatibility/backfill artifacts, documentation, and tests; place only approved forward migrations under `supabase/migrations/`; keep rollback and validation artifacts separately; commit; create or update the pull request; then stop. Let the protected main-branch merge workflow trigger Supabase production migration delivery. Never require a follow-up "Apply migration" task and never attempt production migration directly from Codex Cloud when database connectivity is unavailable. Do not place draft or unapproved SQL under `supabase/migrations/`. Production database changes still require every approval gate.
+When the Supabase GitHub Integration is configured, treat it as the canonical production migration delivery workflow. For a complete reviewed package, prepare forward SQL, rollback, validation, compatibility/backfill artifacts, documentation, and tests. Place only approved forward migrations under `supabase/migrations/` and keep rollback and validation artifacts separately. Commit and create or update the pull request, then stop. Let the protected main-branch merge workflow trigger Supabase production migration delivery. Never require a follow-up "Apply migration" task or attempt a direct production migration from an environment without database connectivity. Production database changes still require every approval gate.
 
 ---
 ## Supabase Management API Fallback
@@ -477,7 +479,7 @@ Do not weaken any production safety gate because Management API verification is 
 
 ### Pull Request and Auto-Merge
 
-After all required validation gates pass, Codex should:
+After all required validation gates pass:
 
 1. Commit the completed work.
 2. Push the current feature branch through approved GitHub tooling.
@@ -533,7 +535,7 @@ Review source priority:
 3. Review findings explicitly supplied by the user.
 4. Repository tests, static analysis, and self-review findings.
 
-When findings are available, Codex must:
+When findings are available:
 
 1. Inspect every finding.
 2. Classify it as:
@@ -572,7 +574,7 @@ Auto-merge must not proceed while actionable Code Review findings remain.
 
 Unresolved pull request conversations are one review source under the Code Review Source and Remediation Policy.
 
-For each unresolved pull request review comment or conversation, Codex must:
+For each unresolved pull request review comment or conversation:
 
 1. Inspect the referenced code and surrounding execution path.
 2. Classify and remediate the finding according to the Code Review Source and Remediation Policy.
@@ -652,7 +654,7 @@ Minimize regression risk.
 
 For every implementation task:
 
-1. Work only on the Codex task branch created for the task.
+1. Work only on the feature branch created for the active task.
 2. Do not run `git push` through the sandbox shell.
 3. Do not add, remove, or modify Git remotes.
 4. Never push directly to `main`.

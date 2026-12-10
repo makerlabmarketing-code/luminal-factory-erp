@@ -1,6 +1,6 @@
 ---
 name: luminal-erp
-description: Use for non-trivial Luminal Factory ERP work: operational data correctness, staff/attendance/payroll, production workflow, materials, finance, Supabase or auth boundaries, ERP UI, brownfield architecture, or repository guidance changes.
+description: "Use for non-trivial Luminal Factory ERP work: operational data correctness, staff/attendance/payroll, production workflow, materials, finance, Supabase or auth boundaries, ERP UI, brownfield architecture, or repository guidance changes."
 ---
 
 # Luminal Factory ERP Skill
