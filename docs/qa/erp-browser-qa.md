@@ -70,11 +70,12 @@ Người dùng tự đăng nhập trong phiên local; **không** đưa cookie, s
 ## Chạy Playwright cục bộ (không thêm dependency ứng dụng)
 
 ```bash
-mkdir -p .qa-local-tool
-npm install --prefix .qa-local-tool --no-save --ignore-scripts --no-audit --no-fund playwright@1.65.1
-node .qa-local-tool/node_modules/playwright/cli.js install chromium
-QA_PLAYWRIGHT_MODULE="$PWD/.qa-local-tool/node_modules/playwright/index.mjs" node scripts/qa/erp-browser-smoke.mjs
+npm ci --prefix tools/design-qa --ignore-scripts --no-audit --no-fund
+tools/design-qa/node_modules/.bin/playwright install chromium
+QA_ACCESSIBILITY=1 node scripts/qa/erp-browser-smoke.mjs
 ```
+
+Xem [Design QA](design-qa.md) để chạy bộ lint, quét mã nguồn và đo Lighthouse.
 
 Báo cáo cục bộ ở `.qa-browser-results/report.json`, đã được ignore. Phiên đăng nhập riêng chỉ được truyền qua `QA_STORAGE_STATE_PATH` trên máy tin cậy; script từ chối cách này khi `GITHUB_ACTIONS=true` và không chụp tự động ảnh authenticated.
 

@@ -257,7 +257,7 @@ function GlobalCommandMenu({
         onClick={closeMenu}
         aria-label={ERP_UI_TEXT.commandMenu.close}
       />
-      <div className="admin-command-panel relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border shadow-2xl">
+      <div className="admin-command-panel relative z-10 w-full max-w-xl overflow-hidden border shadow-2xl">
         <div className="flex items-start gap-3 border-b p-4">
           <Search className="mt-0.5 h-5 w-5 text-blue-400" aria-hidden="true" />
           <div className="min-w-0 flex-1">

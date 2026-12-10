@@ -1,13 +1,16 @@
 // component/MonthPicker.tsx
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface MonthPickerProps {
   value: string;
   onChange: (newValue: string) => void;
   accent?: 'default' | 'purple';
+  triggerId?: string;
+  label?: string;
+  describedBy?: string;
 }
 
 const MONTH_LABELS = [
@@ -25,7 +28,7 @@ const MONTH_LABELS = [
   'Tháng 12',
 ];
 
-export default function MonthPicker({ value, onChange, accent = 'default' }: MonthPickerProps) {
+export default function MonthPicker({ value, onChange, accent = 'default', triggerId, label, describedBy }: MonthPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'MONTH' | 'YEAR'>('MONTH');
 
@@ -33,6 +36,9 @@ export default function MonthPicker({ value, onChange, accent = 'default' }: Mon
   const selectedMonth = value ? parseInt(value.split('-')[1], 10) : new Date().getMonth() + 1;
   const [navYear, setNavYear] = useState(selectedYear);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popupId = useId();
+  const selectedLabel = `Tháng ${String(selectedMonth).padStart(2, '0')} / ${selectedYear}`;
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
@@ -82,6 +88,7 @@ export default function MonthPicker({ value, onChange, accent = 'default' }: Mon
     const formattedMonth = String(monthIndex + 1).padStart(2, '0');
     onChange(`${navYear}-${formattedMonth}`);
     setIsOpen(false);
+    triggerRef.current?.focus();
   };
 
   const handleYearClick = (year: number) => {
@@ -93,7 +100,7 @@ export default function MonthPicker({ value, onChange, accent = 'default' }: Mon
   const yearsGridArray = Array.from({ length: 12 }, (_, index) => startYearRange + index);
 
   const textColor = accent === 'purple' ? 'text-purple-400' : 'text-emerald-400';
-  const bgColor = accent === 'purple' ? 'bg-purple-600' : 'bg-emerald-600';
+  const bgColor = accent === 'purple' ? 'bg-purple-700' : 'bg-emerald-700';
   const hoverColor =
     accent === 'purple'
       ? 'hover:bg-purple-500/20 hover:text-purple-300'
@@ -102,52 +109,64 @@ export default function MonthPicker({ value, onChange, accent = 'default' }: Mon
 
   return (
     <div
-      className="relative flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 select-none"
+      className="relative flex items-center gap-1 bg-slate-950 p-1 rounded-[var(--radius-control)] border border-slate-700 select-none"
       ref={pickerContainerRef}
+      role={label ? 'group' : undefined}
+      aria-label={label}
     >
       <button
         type="button"
+        aria-label="Tháng trước"
         onClick={handleStepPrev}
         className="p-1.5 text-slate-400 hover:text-white transition rounded-lg hover:bg-slate-900"
       >
-        <ChevronLeft className="w-4 h-4" />
+        <ChevronLeft className="w-4 h-4" aria-hidden="true" />
       </button>
 
       <button
         type="button"
+        id={triggerId}
+        ref={triggerRef}
+        aria-label={label ? `${label}: ${selectedLabel}` : undefined}
+        aria-describedby={describedBy}
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? popupId : undefined}
         onClick={() => {
           setIsOpen(!isOpen);
           setViewMode('MONTH');
           setNavYear(selectedYear);
         }}
-        className={`flex items-center justify-center gap-2 px-3 py-1.5 min-w-[145px] rounded-lg transition group hover:bg-slate-900 ${textColor}`}
+        className={`flex items-center justify-center gap-2 py-1.5 rounded-lg transition group hover:bg-slate-900 ${label ? 'min-w-0 flex-1 px-2' : 'min-w-[145px] px-3'} ${textColor}`}
       >
-        <CalendarDays className="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 transition" />
+        <CalendarDays className="w-3.5 h-3.5 shrink-0 opacity-70 group-hover:opacity-100 transition" aria-hidden="true" />
         <span className="text-xs font-black font-mono tracking-wide mt-0.5">
-          Tháng {String(selectedMonth).padStart(2, '0')} / {selectedYear}
+          {selectedLabel}
         </span>
-        <ChevronDown className="w-3.5 h-3.5 opacity-50" />
+        <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-50" aria-hidden="true" />
       </button>
 
       <button
         type="button"
+        aria-label="Tháng sau"
         onClick={handleStepNext}
         className="p-1.5 text-slate-400 hover:text-white transition rounded-lg hover:bg-slate-900"
       >
-        <ChevronRight className="w-4 h-4" />
+        <ChevronRight className="w-4 h-4" aria-hidden="true" />
       </button>
 
       {isOpen && (
         <div
-          className={`absolute top-full right-0 mt-2 z-[100] w-64 bg-slate-900 border ${borderTheme} rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150`}
+          id={popupId}
+          className={`absolute top-full right-0 mt-2 z-[100] w-64 max-w-[calc(100vw-3rem)] bg-slate-900 border ${borderTheme} rounded-[var(--radius-surface)] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150`}
         >
           <div className="flex justify-between items-center px-4 py-2.5 border-b border-slate-800 bg-slate-950/60">
             <button
               type="button"
+              aria-label={viewMode === 'MONTH' ? 'Năm trước' : 'Nhóm năm trước'}
               onClick={() => setNavYear((prev) => prev - (viewMode === 'MONTH' ? 1 : 12))}
               className="p-1 text-slate-400 hover:text-white rounded bg-slate-950 border border-slate-800 transition"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
 
             <button
@@ -161,9 +180,10 @@ export default function MonthPicker({ value, onChange, accent = 'default' }: Mon
             <button
               type="button"
               onClick={() => setNavYear((prev) => prev + (viewMode === 'MONTH' ? 1 : 12))}
+              aria-label={viewMode === 'MONTH' ? 'Năm sau' : 'Nhóm năm sau'}
               className="p-1 text-slate-400 hover:text-white rounded bg-slate-950 border border-slate-800 transition"
             >
-              <ChevronRight className="w-3.5 h-3.5" />
+              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
 
