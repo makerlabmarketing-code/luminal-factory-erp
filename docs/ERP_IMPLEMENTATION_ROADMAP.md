@@ -1,5 +1,11 @@
 # Luminal Factory ERP Implementation Roadmap
 
+## 2026-12-10 — Project board layout
+
+Project board columns share available width on desktop and use their own
+keyboard-focusable horizontal scroll region when space is limited. Column and
+card surfaces use the ERP design tokens. Task transitions are unchanged.
+
 ## 2026-12-10 — Ledger create panel accessibility
 
 The create panel groups transaction details, payment source, beneficiary, and
