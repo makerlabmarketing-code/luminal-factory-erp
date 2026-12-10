@@ -1,5 +1,13 @@
 # Luminal Factory ERP Implementation Roadmap
 
+## 2026-12-10 — Ledger create panel accessibility
+
+The create panel groups transaction details, payment source, beneficiary, and
+attachments. Explicit names cover entry fields and calendar navigation.
+Validation identifies and focuses the relevant field, and a failed write keeps
+entered values available for retry. The finance fixture exercises these
+interactions with mock responses.
+
 ## 2026-12-10 — Shared design tokens
 
 [DESIGN.md](../DESIGN.md) maps the radius and color roles for common buttons,

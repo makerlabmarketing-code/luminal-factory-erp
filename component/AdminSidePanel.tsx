@@ -6,13 +6,14 @@ import { X } from 'lucide-react';
 import { containModalFocus } from '@/lib/modal-focus';
 
 export default function AdminSidePanel({
-  title, description, onClose, busy = false, wide = false, initialFocus, children, actions,
+  title, description, onClose, busy = false, wide = false, formWidth = false, initialFocus, children, actions,
 }: {
   title: string;
   description?: string;
   onClose: () => void;
   busy?: boolean;
   wide?: boolean;
+  formWidth?: boolean;
   initialFocus?: string;
   children: ReactNode;
   actions?: ReactNode;
@@ -53,7 +54,7 @@ export default function AdminSidePanel({
         aria-describedby={description ? descriptionId : undefined}
         aria-busy={busy}
         tabIndex={-1}
-        className={`admin-side-panel flex h-full min-h-0 w-full flex-col shadow-2xl sm:border-l ${wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'}`}
+        className={`admin-side-panel flex h-full min-h-0 w-full flex-col shadow-2xl sm:border-l ${formWidth ? 'sm:max-w-[42.5rem]' : wide ? 'sm:max-w-4xl' : 'sm:max-w-lg'}`}
       >
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-800 px-4 py-4 sm:px-6">
           <div className="min-w-0">

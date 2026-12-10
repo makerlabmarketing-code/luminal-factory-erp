@@ -5,7 +5,7 @@ import { CommonTable, TableLoadingRows } from '@/component/data-table/CommonTabl
 import { isSalaryLedger, normalizeSalaryMonth } from '@/lib/salary-payment';
 import { payrollMonthFromLedgerPeriod, isLinkedPayrollLedger } from '@/lib/payroll-ledger-link';
 import { retrySalaryLedgerEmail } from '@/services/adminFinancialLedgerService';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useId, useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
 import AdminSidePanel from '@/component/AdminSidePanel';
 import ActivityHistoryDialog from '@/component/ActivityHistoryDialog';
@@ -66,6 +66,7 @@ const parseCurrency = (value: string) => {
 };
 
 const COMMON_FUND_SOURCE_ID = 'QUY_CHUNG';
+type LedgerIssueField = 'category' | 'amount' | 'period' | 'beneficiary' | 'attachment';
 const SELF_PAID_SOURCE_PREFIX = 'SHAREHOLDER:';
 const DEFAULT_COMPANY_PAYER_NAME = 'Hà';
 
@@ -197,6 +198,25 @@ export default function AdminFinancialLedger() {
   }, []);
 
   const [showAddModal, setShowAddModal] = useState(false);
+  const createFieldPrefix = useId();
+  const [createFieldError, setCreateFieldError] = useState<{ field: LedgerIssueField; message: string }>();
+  const [createSaveError, setCreateSaveError] = useState<string>();
+  const createErrorId = `${createFieldPrefix}-error`;
+
+  const getCreateFieldProps = (field: LedgerIssueField) => ({
+    id: `${createFieldPrefix}-${field}`,
+    'aria-invalid': createFieldError?.field === field || undefined,
+    'aria-describedby': createFieldError?.field === field ? createErrorId : undefined,
+  });
+
+  const renderCreateFieldError = (field: LedgerIssueField) => createFieldError?.field === field
+    ? <p id={createErrorId} role="alert" className="text-xs text-rose-300">{createFieldError.message}</p>
+    : null;
+
+  const reportCreateFieldError = (field: LedgerIssueField, message: string) => {
+    setCreateFieldError({ field, message });
+    document.getElementById(getCreateFieldProps(field).id)?.focus();
+  };
 
   // Form States Thêm Mới
   const [type, setType] = useState('CHI_PHI');
@@ -396,28 +416,28 @@ export default function AdminFinancialLedger() {
     type: string; subType: string; category: string; amount: string; monthInput: string;
     reporterId: string; beneficiaryEmployeeId: string; beneficiaryExternalName: string;
     transactionDate: string; description: string; projectId: string; isPaid: boolean; expenseSource: string;
-  }): AdminLedgerMutationInput | null => {
+  }, onInvalid?: (field: LedgerIssueField, message: string) => void): AdminLedgerMutationInput | null => {
+    const reject = (field: LedgerIssueField, title: string, message: string) => {
+      if (onInvalid) onInvalid(field, message);
+      else showToast(title, message, 'error');
+      return null;
+    };
     const numericAmount = parseCurrency(values.amount);
     const targetPeriod = reportingPeriodFromMonthInput(values.monthInput);
     if (!values.category.trim()) {
-      showToast('Thiếu khoản mục', 'Vui lòng nhập nội dung giao dịch.', 'error');
-      return null;
+      return reject('category', 'Thiếu khoản mục', 'Vui lòng nhập nội dung giao dịch.');
     }
     if (!numericAmount) {
-      showToast('Số tiền không hợp lệ', 'Số tiền phải lớn hơn 0.', 'error');
-      return null;
+      return reject('amount', 'Số tiền không hợp lệ', 'Số tiền phải lớn hơn 0.');
     }
     if (!isValidReportingPeriod(targetPeriod)) {
-      showToast('Kỳ báo cáo không hợp lệ', 'Vui lòng chọn kỳ báo cáo hợp lệ.', 'error');
-      return null;
+      return reject('period', 'Kỳ báo cáo không hợp lệ', 'Vui lòng chọn kỳ báo cáo hợp lệ.');
     }
     if (extendedSchemaEnabled && ['CHI_PHI', 'CHI_TIEU', 'HOAN_UNG'].includes(values.type) && !values.beneficiaryEmployeeId && !values.beneficiaryExternalName.trim()) {
-      showToast('Thiếu Người hưởng lợi', 'Vui lòng chọn nhân sự hoặc nhập Người hưởng lợi bên ngoài.', 'error');
-      return null;
+      return reject('beneficiary', 'Thiếu Người hưởng lợi', 'Vui lòng chọn nhân sự hoặc nhập người hưởng lợi bên ngoài.');
     }
     if (values.beneficiaryEmployeeId && values.beneficiaryExternalName.trim()) {
-      showToast('Người hưởng lợi chưa hợp lệ', 'Chỉ chọn nhân sự hoặc nhập người bên ngoài.', 'error');
-      return null;
+      return reject('beneficiary', 'Người hưởng lợi chưa hợp lệ', 'Chỉ chọn nhân sự hoặc nhập người bên ngoài.');
     }
     const selectedSource = findPaymentSourceOption(expensePaymentSources, values.expenseSource);
     const payer = employees.find((employee) => String(employee.id) === values.reporterId);
@@ -442,10 +462,12 @@ export default function AdminFinancialLedger() {
 
   const handleInsertLedger = async () => {
     if (submitLock.current) return;
+    setCreateFieldError(undefined);
+    setCreateSaveError(undefined);
     const fileError = validateSelectedFiles(pendingFiles);
-    if (fileError) return showToast('Chứng từ chưa hợp lệ', fileError, 'error');
-    if (pendingFiles.length > 0 && !attachmentsEnabled) return showToast('Kho chứng từ chưa sẵn sàng', 'Vui lòng chờ kho riêng tư được kiểm tra và kích hoạt.', 'error');
-    const draftInput = mutationInput({ type, subType, category, amount, monthInput: formMonthInput, reporterId: reporter, beneficiaryEmployeeId, beneficiaryExternalName, transactionDate, description, projectId, isPaid, expenseSource });
+    if (fileError) return reportCreateFieldError('attachment', fileError);
+    if (pendingFiles.length > 0 && !attachmentsEnabled) return reportCreateFieldError('attachment', 'Vui lòng chờ kho riêng tư được kiểm tra và kích hoạt.');
+    const draftInput = mutationInput({ type, subType, category, amount, monthInput: formMonthInput, reporterId: reporter, beneficiaryEmployeeId, beneficiaryExternalName, transactionDate, description, projectId, isPaid, expenseSource }, reportCreateFieldError);
     const input = draftInput ? { ...draftInput, idempotencyKey: createIdempotencyKey.current } : null;
     if (!input) return;
     submitLock.current = true;
@@ -472,7 +494,7 @@ export default function AdminFinancialLedger() {
       showToast('Ghi sổ thành công', 'Giao dịch và chứng từ đã được lưu.', 'success');
     } catch (error) {
       const retryNote = pendingCreatedLedgerId.current ? ' Giao dịch đã được giữ; hãy thử lại để hoàn tất chứng từ, hệ thống sẽ không tạo dòng trùng.' : '';
-      showToast('Không thể ghi sổ', `${error instanceof Error ? error.message : 'Dữ liệu biểu mẫu được giữ nguyên để bạn thử lại.'}${retryNote}`, 'error');
+      setCreateSaveError(`${error instanceof Error ? error.message : 'Không thể ghi sổ. Dữ liệu biểu mẫu được giữ để bạn thử lại.'}${retryNote}`);
     } finally {
       submitLock.current = false;
       setIsSubmitting(false);
@@ -817,7 +839,7 @@ export default function AdminFinancialLedger() {
           <p className="text-[11px] text-slate-400 mt-0.5">Quản lý tài chính đa kỳ tích hợp các component độc lập hiệu năng cao</p>
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-          <button type="button" onClick={() => { const defaultPayer = employees.find((employee) => employee.full_name.trim() === DEFAULT_COMPANY_PAYER_NAME) || employees[0]; pendingCreatedLedgerId.current = null; createIdempotencyKey.current = crypto.randomUUID(); setType('CHI_PHI'); setExpenseSource(COMMON_FUND_SOURCE_ID); setSubType('TIEN_MAT'); setCategory(''); setAmount(''); setReporter(defaultPayer ? String(defaultPayer.id) : ''); setBeneficiaryEmployeeId(''); setBeneficiaryExternalName(''); setTransactionDate(new Date().toISOString().slice(0, 10)); setDescription(''); setProjectId(''); setPendingFiles([]); setIsPaid(true); setFormMonthInput(monthInput); setShowAddModal(true); }} className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5 transition shadow-lg">
+          <button type="button" onClick={() => { const defaultPayer = employees.find((employee) => employee.full_name.trim() === DEFAULT_COMPANY_PAYER_NAME) || employees[0]; pendingCreatedLedgerId.current = null; createIdempotencyKey.current = crypto.randomUUID(); setType('CHI_PHI'); setExpenseSource(COMMON_FUND_SOURCE_ID); setSubType('TIEN_MAT'); setCategory(''); setAmount(''); setReporter(defaultPayer ? String(defaultPayer.id) : ''); setBeneficiaryEmployeeId(''); setBeneficiaryExternalName(''); setTransactionDate(new Date().toISOString().slice(0, 10)); setDescription(''); setProjectId(''); setPendingFiles([]); setIsPaid(true); setFormMonthInput(monthInput); setCreateFieldError(undefined); setCreateSaveError(undefined); setShowAddModal(true); }} className="admin-button-primary">
             <Plus className="w-4 h-4" /> Thêm Giao Dịch
           </button>
           <div className="flex items-center gap-2 z-10">
@@ -922,114 +944,160 @@ export default function AdminFinancialLedger() {
       )}
 
       {showAddModal && (
-        <AdminSidePanel title="Ghi sổ thu chi" wide busy={isSubmitting} onClose={() => setShowAddModal(false)}
+        <AdminSidePanel title="Ghi sổ thu chi" formWidth busy={isSubmitting} onClose={() => setShowAddModal(false)}
           actions={<>
+            {createSaveError && <p role="alert" className="basis-full text-sm text-rose-300">{createSaveError}</p>}
             <button type="button" onClick={() => setShowAddModal(false)} disabled={isSubmitting} className="admin-button-secondary">Hủy</button>
             <button type="button" onClick={handleInsertLedger} disabled={isSubmitting} className="admin-button-primary">{isSubmitting ? 'Đang ghi…' : 'Ghi sổ'}</button>
           </>}>
-          <div className="space-y-4 text-xs">
-            <div className="grid gap-4 lg:grid-cols-2">
-              <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/40 p-4">
-                <h4 className="font-bold text-blue-300">Thông tin giao dịch</h4>
-              <div>
-                <label className="text-slate-400">Kỳ hạch toán:</label>
-                <div className="mt-1"><MonthPicker value={formMonthInput} onChange={setFormMonthInput} /></div>
+          <fieldset disabled={isSubmitting} className="min-w-0 space-y-4 text-sm">
+            <legend className="sr-only">Thông tin ghi sổ</legend>
+            <section className="admin-panel space-y-3 overflow-visible p-4">
+              <h3 className="font-semibold">Thông tin giao dịch</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="admin-label" htmlFor={getCreateFieldProps('period').id}>Kỳ hạch toán</label>
+                  <div className="mt-1">
+                    <MonthPicker value={formMonthInput} onChange={value => {
+                      setFormMonthInput(value);
+                      if (createFieldError?.field === 'period') setCreateFieldError(undefined);
+                    }} label="Kỳ hạch toán"
+                      triggerId={getCreateFieldProps('period').id}
+                      describedBy={getCreateFieldProps('period')['aria-describedby']} />
+                  </div>
+                  {renderCreateFieldError('period')}
+                </div>
+                <label className="admin-label">
+                  Loại nghiệp vụ
+                  <select className="admin-field mt-1" value={type} onChange={event => {
+                    const nextType = event.target.value;
+                    setType(nextType);
+                    if (nextType !== 'CHI_PHI') setExpenseSource(COMMON_FUND_SOURCE_ID);
+                    if (nextType !== 'VON_GOP') setSubType('TIEN_MAT');
+                    if (createFieldError?.field === 'beneficiary') setCreateFieldError(undefined);
+                  }}>
+                    {transactionTypes.map(option => <option key={option.code} value={option.code}>{option.label}</option>)}
+                  </select>
+                </label>
+                <div className="min-w-0">
+                  <label className="admin-label" htmlFor={getCreateFieldProps('category').id}>Khoản mục</label>
+                  <input {...getCreateFieldProps('category')} required className="admin-field mt-1" value={category} onChange={event => {
+                    setCategory(event.target.value);
+                    if (createFieldError?.field === 'category') setCreateFieldError(undefined);
+                  }} />
+                  {renderCreateFieldError('category')}
+                </div>
+                <div className="min-w-0">
+                  <label className="admin-label" htmlFor={getCreateFieldProps('amount').id}>Số tiền (₫)</label>
+                  <input {...getCreateFieldProps('amount')} required inputMode="numeric" className="admin-field mt-1 font-mono"
+                    value={amount} onChange={event => {
+                      setAmount(formatCurrency(event.target.value));
+                      if (createFieldError?.field === 'amount') setCreateFieldError(undefined);
+                    }} />
+                  {renderCreateFieldError('amount')}
+                </div>
+                <label className="admin-label">
+                  Ngày giao dịch
+                  <input type="date" disabled={!extendedSchemaEnabled} className="admin-field mt-1" value={transactionDate} onChange={event => setTransactionDate(event.target.value)} />
+                </label>
+                <label className="admin-label">
+                  Dự án liên quan
+                  <select disabled={!extendedSchemaEnabled} className="admin-field mt-1" value={projectId} onChange={event => setProjectId(event.target.value)}>
+                    <option value="">Không liên kết</option>
+                    {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+                  </select>
+                </label>
               </div>
-              <div>
-                <label className="text-slate-400">Loại nghiệp vụ:</label>
-                <select
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 mt-1 focus:outline-none cursor-pointer text-slate-200"
-                  value={type}
-                  onChange={e => {
-                    const val = e.target.value;
-                    setType(val);
-                    // LÀM SẠCH NGAY KHI ĐỔI LOẠI
-                    if (val !== 'CHI_PHI') setExpenseSource(COMMON_FUND_SOURCE_ID);
-                    if (val !== 'VON_GOP') setSubType('TIEN_MAT');
-                  }}
-                >
-                  {transactionTypes.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
-                </select>
-              </div>
+            </section>
 
+            <section className="admin-panel space-y-3 p-4">
+              <h3 className="font-semibold">Nguồn chi và thanh toán</h3>
               {type === 'CHI_PHI' && (
-                <div className="animate-fadeIn">
-                  <label className="text-slate-400">Hình thức thanh toán chi phí:</label>
-                  <select
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 mt-1 focus:outline-none cursor-pointer text-slate-200 disabled:cursor-not-allowed disabled:opacity-60"
-                    value={expenseSource}
-                    onChange={e => setExpenseSource(e.target.value)}
-                    disabled={isSubmitting || expensePaymentSources.length === 0}
-                  >
-                    {expensePaymentSources.map((source) => (
-                      <option key={source.id} value={source.id} disabled={!source.isActive}>
-                        {source.kind === 'COMMON_FUND' ? '🏢' : '👤'} {source.label}{!source.isActive ? ' (ngừng dùng)' : ''}
-                      </option>
-                    ))}
+                <label className="admin-label">
+                  Hình thức thanh toán chi phí
+                  <select className="admin-field mt-1" value={expenseSource}
+                    onChange={event => setExpenseSource(event.target.value)} disabled={expensePaymentSources.length === 0}>
+                    {expensePaymentSources.map(source => <option key={source.id} value={source.id} disabled={!source.isActive}>{source.label}{!source.isActive ? ' (ngừng dùng)' : ''}</option>)}
                   </select>
-                  {expenseSourcesError && (
-                    <p className="mt-1 text-[10px] text-red-300">{expenseSourcesError}</p>
-                  )}
-                </div>
+                  {expenseSourcesError && <span className="mt-1 block text-xs text-rose-300">{expenseSourcesError}</span>}
+                </label>
               )}
-
               {type === 'VON_GOP' && (
-                <div className="animate-fadeIn">
-                  <label className="text-slate-400">Phân loại danh mục nguồn vốn:</label>
-                  <select className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 mt-1 focus:outline-none cursor-pointer text-slate-200" value={subType} onChange={e => setSubType(e.target.value as 'TIEN_MAT' | 'HIEN_VAT')}>
-                    {contributionTypes.length > 0 ? (
-                      contributionTypes.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)
-                    ) : (
-                      <>
-                        <option value="TIEN_MAT">🏢 Góp vốn chung (Vào két quỹ)</option>
-                        <option value="HIEN_VAT">👤 Cá nhân tự chi trả</option>
-                      </>
-                    )}
+                <label className="admin-label">
+                  Phân loại danh mục nguồn vốn
+                  <select className="admin-field mt-1" value={subType} onChange={event => setSubType(event.target.value as 'TIEN_MAT' | 'HIEN_VAT')}>
+                    {contributionTypes.length > 0
+                      ? contributionTypes.map(option => <option key={option.code} value={option.code}>{option.label}</option>)
+                      : <><option value="TIEN_MAT">Góp vốn chung (Vào két quỹ)</option><option value="HIEN_VAT">Cá nhân tự chi trả</option></>}
+                  </select>
+                </label>
+              )}
+              <label className="admin-label">
+                Người thực hiện giao dịch
+                <select className="admin-field mt-1" value={reporter} onChange={event => setReporter(event.target.value)}>
+                  <option value="">Chưa xác định</option>
+                  {employees.map(employee => <option key={employee.id} value={String(employee.id)}>{employee.full_name}</option>)}
+                </select>
+              </label>
+              {expenseSource !== 'TU_CHI_TRA' && type !== 'VON_GOP' && (
+                <label className="flex min-h-10 items-center gap-2 text-sm">
+                  <input type="checkbox" checked={isPaid} onChange={event => setIsPaid(event.target.checked)} className="h-4 w-4 accent-blue-500" />
+                  Đã thanh toán
+                </label>
+              )}
+              {!isPaid && expenseSource !== 'TU_CHI_TRA' && type !== 'VON_GOP' && <p className="text-xs text-amber-300">Chờ duyệt</p>}
+            </section>
+
+            <section className="admin-panel space-y-3 p-4">
+              <h3 className="font-semibold">Người hưởng lợi</h3>
+              <p className="text-xs text-slate-400">Thông tin nhận tiền của người hưởng lợi được dùng khi tạo QR cho lương hoặc hoàn trả.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="admin-label" htmlFor={getCreateFieldProps('beneficiary').id}>Nhân sự hưởng lợi</label>
+                  <select {...getCreateFieldProps('beneficiary')} disabled={!extendedSchemaEnabled} className="admin-field mt-1"
+                    value={beneficiaryEmployeeId} onChange={event => {
+                      setBeneficiaryEmployeeId(event.target.value);
+                      if (event.target.value) setBeneficiaryExternalName('');
+                      if (createFieldError?.field === 'beneficiary') setCreateFieldError(undefined);
+                    }}>
+                    <option value="">Chưa xác định / bên ngoài</option>
+                    {employees.map(employee => <option key={employee.id} value={String(employee.id)}>{employee.full_name}</option>)}
                   </select>
                 </div>
-              )}
-
-              <div><label className="text-slate-400">Khoản mục:</label><input type="text" className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 mt-1 focus:outline-none text-slate-200" value={category} onChange={e => setCategory(e.target.value)} /></div>
-              <div><label className="text-slate-400">Số tiền:</label><input type="text" className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 mt-1 font-mono text-amber-400 font-bold focus:outline-none" value={amount} onChange={e => setAmount(formatCurrency(e.target.value))} /></div>
-              <div><label className="text-slate-400">Ngày giao dịch:</label><input disabled={!extendedSchemaEnabled} type="date" className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 mt-1 focus:outline-none text-slate-200 disabled:opacity-60" value={transactionDate} onChange={e => setTransactionDate(e.target.value)} /></div>
-              <div><label className="text-slate-400">Mô tả:</label><textarea disabled={!extendedSchemaEnabled} className="min-h-[76px] w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 mt-1 focus:outline-none text-slate-200 disabled:opacity-60" value={description} onChange={e => setDescription(e.target.value)} /></div>
-              <div><label className="text-slate-400">Dự án liên quan:</label><select disabled={!extendedSchemaEnabled} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 mt-1 disabled:opacity-60" value={projectId} onChange={e => setProjectId(e.target.value)}><option value="">Không liên kết</option>{projects.map(project => <option key={project.id} value={String(project.id)}>{project.name}</option>)}</select></div>
-              <div>
-                <label className="text-slate-400">Người thực hiện giao dịch:</label>
-                <select className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 mt-1 focus:outline-none cursor-pointer text-slate-200" value={reporter} onChange={e => setReporter(e.target.value)}>
-                  <option value="">Chưa xác định</option>
-                  {employees.map(e => <option key={e.id} value={String(e.id)}>{e.full_name}</option>)}
-                </select>
+                <label className="admin-label">
+                  Người hưởng lợi bên ngoài
+                  <input disabled={!extendedSchemaEnabled || Boolean(beneficiaryEmployeeId)} className="admin-field mt-1"
+                    aria-describedby={getCreateFieldProps('beneficiary')['aria-describedby']}
+                    value={beneficiaryExternalName} onChange={event => {
+                      setBeneficiaryExternalName(event.target.value);
+                      if (createFieldError?.field === 'beneficiary') setCreateFieldError(undefined);
+                    }} placeholder="Nhà cung cấp hoặc người nhận khác" />
+                </label>
               </div>
-              </section>
-              <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/40 p-4">
-                <h4 className="font-bold text-emerald-300">Người liên quan</h4>
-                <p className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-[11px] text-amber-200">Người hưởng lợi, Người thực hiện chi và Người tạo phiếu là các vai trò riêng. Với lương/hoàn trả, QR phải dùng Thông tin nhận tiền của Người hưởng lợi.</p>
-                <div><label className="text-slate-400">Người hưởng lợi:</label><select disabled={!extendedSchemaEnabled} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 mt-1 disabled:opacity-60" value={beneficiaryEmployeeId} onChange={e => { setBeneficiaryEmployeeId(e.target.value); if (e.target.value) setBeneficiaryExternalName(''); }}><option value="">Chưa xác định / bên ngoài</option>{employees.map(employee => <option key={employee.id} value={String(employee.id)}>{employee.full_name}</option>)}</select></div>
-                <div><label className="text-slate-400">Người hưởng lợi bên ngoài:</label><input disabled={!extendedSchemaEnabled || Boolean(beneficiaryEmployeeId)} className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 mt-1 disabled:opacity-60" value={beneficiaryExternalName} onChange={e => setBeneficiaryExternalName(e.target.value)} placeholder="Nhà cung cấp hoặc người nhận khác" /></div>
-                {!extendedSchemaEnabled && <p className="text-[10px] text-amber-300">Trường Người hưởng lợi sẽ khả dụng sau khi gói Ledger/Reimbursement được operator xác minh và kích hoạt.</p>}
-                <div className="text-[11px] text-slate-400">Người tạo phiếu: hệ thống xác thực máy chủ (không nhận từ biểu mẫu).</div>
-              </section>
-              <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/40 p-4">
-                <h4 className="font-bold text-cyan-300">Thanh toán</h4>
+              {renderCreateFieldError('beneficiary')}
+              {!extendedSchemaEnabled && <p className="text-xs text-amber-300">Thông tin người hưởng lợi chưa được kích hoạt.</p>}
+              <p className="text-xs text-slate-400">Người tạo phiếu được ghi nhận tự động theo tài khoản đang đăng nhập.</p>
+            </section>
 
-              {(expenseSource !== 'TU_CHI_TRA' && type !== 'VON_GOP') && (
-                <div className="pt-2 animate-fadeIn"><label className="flex items-center gap-2 cursor-pointer p-3 bg-slate-950 border border-slate-800 rounded-xl hover:border-blue-500 transition"><input type="checkbox" checked={isPaid} onChange={e => setIsPaid(e.target.checked)} className="accent-blue-500 w-4 h-4 cursor-pointer" /><span className="text-slate-300 font-bold">{isPaid ? '✅ Đã thanh toán' : '⏳ Chờ duyệt'}</span></label></div>
-              )}
-              </section>
-              <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/40 p-4 lg:col-span-2">
-                <h4 className="font-bold text-purple-300">Chứng từ</h4>
-                <p className="text-[11px] text-slate-400">Hỗ trợ ảnh hóa đơn, PDF, bằng chứng chuyển khoản và chứng từ nhân sự gửi. Tệp được kiểm tra loại, dung lượng, tên tệp và quyền truy cập trước khi lưu.</p>
-                <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" disabled={!attachmentsEnabled || isSubmitting} onChange={e => setPendingFiles(Array.from(e.target.files || []))} className="w-full rounded-xl border border-dashed border-slate-700 p-3 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-2 file:text-xs file:font-bold file:text-white disabled:opacity-60" />
-                {!attachmentsEnabled && <p className="text-[11px] text-amber-300">Kho chứng từ riêng chưa được kiểm tra và kích hoạt.</p>}
-                {pendingFiles.length > 0 && <ul className="space-y-1 text-[11px] text-slate-300">{pendingFiles.map(file => <li key={`${file.name}:${file.lastModified}`}>{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</li>)}</ul>}
-              </section>
-              <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/40 p-4 lg:col-span-2">
-                <h4 className="font-bold text-amber-300">Phê duyệt và lịch sử</h4>
-                <p className="text-[11px] text-slate-400">{activityEnabled ? 'Thay đổi thông tin giao dịch được ghi vào lịch sử. Điều chỉnh bản ghi đã trả cần có lý do.' : 'Lịch sử hoạt động chưa được bật.'}</p>
-              </section>
-            </div>
-          </div>
+            <section className="admin-panel space-y-3 p-4">
+              <h3 className="font-semibold">Mô tả và chứng từ</h3>
+              <label className="admin-label">
+                Mô tả
+                <textarea rows={3} disabled={!extendedSchemaEnabled} className="admin-field mt-1" value={description} onChange={event => setDescription(event.target.value)} />
+              </label>
+              <label className="admin-label" htmlFor={getCreateFieldProps('attachment').id}>Tệp chứng từ</label>
+              <input {...getCreateFieldProps('attachment')} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf"
+                disabled={!attachmentsEnabled} onChange={event => {
+                  setPendingFiles(Array.from(event.target.files ?? []));
+                  if (createFieldError?.field === 'attachment') setCreateFieldError(undefined);
+                }}
+                className="admin-field file:mr-2 file:rounded-[var(--radius-control)] file:border-0 file:bg-slate-700 file:px-2 file:py-1 file:text-slate-100" />
+              {renderCreateFieldError('attachment')}
+              {!attachmentsEnabled && <p className="text-xs text-amber-300">Kho chứng từ riêng chưa được kiểm tra và kích hoạt.</p>}
+              {pendingFiles.length > 0 && <ul className="space-y-1 break-words text-xs text-slate-300">{pendingFiles.map(file => <li key={`${file.name}:${file.lastModified}`}>{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</li>)}</ul>}
+              {activityEnabled && <p className="text-xs text-slate-400">Thay đổi giao dịch được ghi lại trong lịch sử.</p>}
+            </section>
+          </fieldset>
         </AdminSidePanel>
       )}
 
