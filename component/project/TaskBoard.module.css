@@ -1,3 +1,18 @@
+.board {
+  container-type: inline-size;
+}
+
+.board .columnPicker {
+  display: none;
+  max-width: 20rem;
+}
+
+@container (width < 61rem) {
+  .board .columnPicker {
+    display: block;
+  }
+}
+
 .track {
   display: grid;
   grid-auto-flow: column;

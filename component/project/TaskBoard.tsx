@@ -31,6 +31,12 @@ export default function TaskBoard({ cards, getTransitions, onMove, onRefresh, co
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const savingLock = useRef(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const visibleColumns = TASK_BOARD_COLUMNS.filter(column =>
+    (column.id !== 'cancelled' && column.id !== 'blocked')
+    || cards.some(card => column.statuses.includes(card.status))
+    || (dragging && dropStatus(dragging.status, column.statuses, getTransitions(dragging))),
+  );
   const selected = selection && cards.find(card => card.id === selection.card.id);
   const stale = Boolean(selection && selected?.status !== selection.card.status);
   const requiresComment = selection?.next === 'REVISION_REQUIRED' || selection?.next === 'BLOCKED';
@@ -65,19 +71,33 @@ export default function TaskBoard({ cards, getTransitions, onMove, onRefresh, co
     }
   }
 
+  function jumpToColumn(id: string) {
+    const track = trackRef.current;
+    const column = track?.querySelector<HTMLElement>(`[data-board-column="${id}"]`);
+    if (track && column) {
+      track.scrollLeft += column.getBoundingClientRect().left - track.getBoundingClientRect().left;
+    }
+  }
+
   return (
-    <div className="min-w-0 space-y-3">
+    <div className={`min-w-0 space-y-3 ${styles.board}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
         <span role="status">{connected ? 'Đồng bộ trực tiếp' : 'Đồng bộ thủ công'}</span>
         <button type="button" onClick={() => void onRefresh()} disabled={saving} className="admin-button-secondary">Làm mới bảng</button>
       </div>
-      <div className={styles.track} role="region" aria-label="Các cột công việc" tabIndex={0}>
-        {TASK_BOARD_COLUMNS.map(column => {
+      <label className={`admin-label ${styles.columnPicker}`}>
+        Đến cột trạng thái
+        <select className="admin-field mt-1" defaultValue="" onChange={event => jumpToColumn(event.currentTarget.value)}>
+          <option value="" disabled>Chọn cột</option>
+          {visibleColumns.map(column => <option key={column.id} value={column.id}>{column.title}</option>)}
+        </select>
+      </label>
+      <div ref={trackRef} className={styles.track} role="region" aria-label="Các cột công việc" tabIndex={0}>
+        {visibleColumns.map(column => {
           const columnCards = cards.filter(card => column.statuses.includes(card.status));
           const target = dragging && dropStatus(dragging.status, column.statuses, getTransitions(dragging));
-          if ((column.id === 'cancelled' || column.id === 'blocked') && !columnCards.length && !target) return null;
           return (
-            <section key={column.id} aria-label={column.title}
+            <section key={column.id} aria-label={column.title} data-board-column={column.id}
               onDragOver={event => { if (target && !saving) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setHighlightedColumn(column.id); } }}
               onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHighlightedColumn(undefined); }}
               onDrop={event => {
