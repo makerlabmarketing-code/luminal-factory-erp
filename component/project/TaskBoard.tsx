@@ -17,12 +17,13 @@ export interface TaskBoardCard {
   description?: string | null;
 }
 
-export default function TaskBoard({ cards, getTransitions, onMove, onRefresh, connected }: {
+export default function TaskBoard({ cards, getTransitions, onMove, onRefresh, connected, refreshing = false }: {
   cards: TaskBoardCard[];
   getTransitions: (card: TaskBoardCard) => readonly TaskAssignmentStatus[];
   onMove: (card: TaskBoardCard, next: TaskAssignmentStatus, comment: string) => Promise<string | void>;
   onRefresh: () => Promise<unknown>;
   connected: boolean;
+  refreshing?: boolean;
 }) {
   const [dragging, setDragging] = useState<TaskBoardCard | null>(null);
   const [highlightedColumn, setHighlightedColumn] = useState<string>();
@@ -83,7 +84,9 @@ export default function TaskBoard({ cards, getTransitions, onMove, onRefresh, co
     <div className={`min-w-0 space-y-3 ${styles.board}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
         <span role="status">{connected ? 'Đồng bộ trực tiếp' : 'Đồng bộ thủ công'}</span>
-        <button type="button" onClick={() => void onRefresh()} disabled={saving} className="admin-button-secondary">Làm mới bảng</button>
+        <button type="button" onClick={() => void onRefresh()} disabled={saving || refreshing} className="admin-button-secondary">
+          {refreshing ? 'Đang làm mới…' : 'Làm mới bảng'}
+        </button>
       </div>
       <label className={`admin-label ${styles.columnPicker}`}>
         Đến cột trạng thái

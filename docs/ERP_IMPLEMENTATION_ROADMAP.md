@@ -1,5 +1,12 @@
 # Luminal Factory ERP Implementation Roadmap
 
+## 2026-12-11 — Project board refresh recovery
+
+A transient task refresh failure leaves the current project’s confirmed board
+visible in read-only mode with retry feedback. Other HTTP client failures clear
+the snapshot, including expired sessions and denied access. A successful reload
+restores the latest data and the actions allowed for that project.
+
 ## 2026-12-11 — Project board state navigation
 
 A status selector on narrow project boards jumps directly to the corresponding
