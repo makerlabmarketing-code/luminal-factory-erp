@@ -1,5 +1,11 @@
 # Luminal Factory ERP Implementation Roadmap
 
+## 2026-12-11 — Project board state navigation
+
+A status selector on narrow project boards jumps directly to the corresponding
+column while keeping focus on the selector. It shows the same columns as the
+board, including optional statuses when visible.
+
 ## 2026-12-10 — Project board layout
 
 Project board columns share available width on desktop and use their own
