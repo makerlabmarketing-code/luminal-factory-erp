@@ -95,8 +95,8 @@ describe('project creation UX, detail actions, and request cleanup', () => {
     const membershipSection = source('app/admin/projects/[projectId]/ProjectMembershipSection.tsx');
     const projectDetail = `${detailPage}\n${membershipSection}`;
 
-    expect(projectDetail).toMatch(/Nền tảng giao việc chưa sẵn sàng/);
-    expect(projectDetail).toMatch(/Dữ liệu công việc cũ/);
+    expect(projectDetail).toMatch(/Không thể tải công việc/);
+    expect(projectDetail).toMatch(/giữ dữ liệu lần tải trước ở chế độ chỉ xem/);
     expect(projectDetail).toMatch(/Thêm thành viên/);
     expect(projectDetail).toMatch(/Chưa có công việc trong giai đoạn này/);
     expect(projectDetail).toMatch(/Công việc cũ không có giai đoạn hiện tại/);
