@@ -6,7 +6,7 @@ import { X } from 'lucide-react';
 import { containModalFocus } from '@/lib/modal-focus';
 
 export default function AdminSidePanel({
-  title, description, onClose, busy = false, wide = false, formWidth = false, initialFocus, children, actions,
+  title, description, onClose, busy = false, wide = false, formWidth = false, initialFocus, getReturnFocus, children, actions,
 }: {
   title: string;
   description?: string;
@@ -15,6 +15,7 @@ export default function AdminSidePanel({
   wide?: boolean;
   formWidth?: boolean;
   initialFocus?: string;
+  getReturnFocus?: () => HTMLElement | null;
   children: ReactNode;
   actions?: ReactNode;
 }) {
@@ -23,11 +24,13 @@ export default function AdminSidePanel({
   const panel = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   const saving = useRef(busy);
+  const returnFocus = useRef(getReturnFocus);
 
   useEffect(() => {
     close.current = onClose;
     saving.current = busy;
-  }, [onClose, busy]);
+    returnFocus.current = getReturnFocus;
+  }, [onClose, busy, getReturnFocus]);
 
   useEffect(() => {
     const root = panel.current;
@@ -36,6 +39,7 @@ export default function AdminSidePanel({
     document.body.style.overflow = 'hidden';
     const releaseFocus = containModalFocus(root, {
       initialFocus,
+      getReturnFocus: () => returnFocus.current?.() ?? null,
       onEscape: () => { if (!saving.current) close.current(); },
     });
     return () => {

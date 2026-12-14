@@ -116,7 +116,7 @@ export default function TaskBoard({ cards, getTransitions, onMove, onRefresh, co
               <ul className="min-h-20 space-y-2">
                 {columnCards.map(card => (
                   <li key={card.id}>
-                    <button type="button" draggable={!saving && getTransitions(card).length > 0}
+                    <button type="button" data-board-task-id={card.id} draggable={!saving && getTransitions(card).length > 0}
                       onDragStart={event => { event.dataTransfer.setData('text/plain', String(card.id)); event.dataTransfer.effectAllowed = 'move'; setDragging(card); }}
                       onDragEnd={() => { setDragging(null); setHighlightedColumn(undefined); }}
                       onClick={() => select(card)} disabled={saving}
@@ -135,6 +135,10 @@ export default function TaskBoard({ cards, getTransitions, onMove, onRefresh, co
       {selection && (
         <AdminSidePanel title={selection.card.title} description={selected ? STAFF_TASK_LABELS[selected.status] : undefined}
           onClose={() => setSelection(undefined)} busy={saving}
+          getReturnFocus={() => {
+            const track = trackRef.current;
+            return track?.querySelector<HTMLElement>(`[data-board-task-id="${selection.card.id}"]`) ?? track;
+          }}
           actions={selection.next && <button type="button" className="admin-button-primary"
             disabled={saving || stale || !selected || !getTransitions(selected).includes(selection.next) || (requiresComment && !comment.trim())}
             onClick={() => { if (selection.next) void move(selection.card, selection.next, comment); }}>
