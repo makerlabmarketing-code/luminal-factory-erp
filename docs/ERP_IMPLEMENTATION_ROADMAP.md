@@ -1,5 +1,10 @@
 # Luminal Factory ERP Implementation Roadmap
 
+## 2026-12-14 — Keyboard focus after moving a project task
+
+Closing the task panel restores keyboard focus to the task in its current
+column. If the card is gone, focus returns to the board itself.
+
 ## 2026-12-11 — Project board refresh recovery
 
 A transient task refresh failure leaves the current project’s confirmed board
