@@ -62,7 +62,8 @@ Người dùng tự đăng nhập trong phiên local; **không** đưa cookie, s
 
 - Kiểm tra tài khoản Owner: điều hướng, tab theo bàn phím, menu overflow, table loading/empty/error, panel focus/Escape, responsive.
 - Tại Sổ thu chi, chọn một dòng: xác nhận toolbar chỉ hiện thao tác phù hợp. Chọn hai dòng: không được có bulk xác nhận thu/trả, duyệt, gửi email. Bỏ chọn, đổi kỳ, tìm kiếm và sang trang: checkbox phải reset.
-- Chỉ mở/đóng panel Thêm giao dịch, tuyệt đối không click Ghi sổ.
+- Với phiên có quyền nhập liệu, kiểm tra tự động panel **Thêm Giao Dịch** và **Tạo nhân sự** ở bốn kích thước màn hình. Kiểm tra panel bám mép phải, phủ hết chiều cao, thấy nút thao tác ở cuối panel, giữ bàn phím bên trong và trả focus về nút mở khi đóng bằng Escape. Chỉ mở và đóng panel.
+- Kiểm thử panel báo lỗi nếu phiên hết hạn, thiếu quyền vào trang hoặc mất nút mở. Báo cáo đếm các panel thực sự được kiểm tra.
 - Đăng xuất và kiểm tra lại bằng **tài khoản Staff độc lập**. Không dùng một phiên Owner làm bằng chứng Staff.
 - Với từng lỗi: ghi vai trò, viewport, route (không chứa query/token), bước tái hiện, kỳ vọng/thực tế, loại lỗi console, và tham chiếu ảnh đã làm sạch dữ liệu cá nhân. Tạo/cập nhật QA-004, không đăng ảnh nhạy cảm.
 - Codex có thể sửa giao diện và bổ sung test; thay đổi SQL, permission, payroll, email, finance, tự động merge/production mutation cần giữ cổng duyệt riêng.
