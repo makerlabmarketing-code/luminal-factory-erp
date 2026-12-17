@@ -1,6 +1,6 @@
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const origin = new URL(process.env.QA_BASE_URL || 'https://erp.luminalfactory.com');
 if (origin.protocol !== 'https:' || origin.hostname !== 'erp.luminalfactory.com' || origin.username || origin.password) {
@@ -27,7 +27,7 @@ const problems = [];
 const startedAt = new Date().toISOString();
 const clip = value => String(value || '').replace(/https?:\/\/\S+/g, '[url]').slice(0, 220);
 
-async function audit(page, route, viewport) {
+async function audit(page, route, viewport, inspectAccessibility) {
   const label = viewport.name + ' ' + route;
   const pageErrors = [];
   const consoleErrors = [];
@@ -76,14 +76,24 @@ async function audit(page, route, viewport) {
     if (!storageState && !denied && overflowPx > 4) {
       throw new Error('Login form causes horizontal viewport overflow: ' + overflowPx + 'px');
     }
-    if (createPanel) await auditCreatePanel(page, createPanel);
-    if (!authWall && storageState && route === '/admin/capital') await auditLedger(page, label);
-    if (pageErrors.length) throw new Error('JavaScript exception: ' + pageErrors.join(' | '));
-    observations.push({
+    const observation = {
       viewport: viewport.name, route, status: response.status(), finalPath: finalUrl.pathname,
       mode: denied ? 'access-denied' : authWall ? 'login-gated' : 'rendered',
-      overflowPx, consoleErrors: consoleErrors.slice(0, 3), ...(createPanel && { createPanelChecked: true }),
-    });
+      overflowPx, consoleErrors: consoleErrors.slice(0, 3),
+    };
+    observations.push(observation);
+    if (route === '/login' && !storageState && !denied && inspectAccessibility) {
+      observation.loginAccessibility = await inspectAccessibility(page);
+    }
+    if (createPanel) {
+      const accessibility = await auditCreatePanel(page, createPanel, inspectAccessibility);
+      if (route === '/admin/capital') {
+        observation.ledgerPanelAccessibility = accessibility;
+        await auditLedger(page, label);
+      }
+      observation.createPanelChecked = true;
+    }
+    if (pageErrors.length) throw new Error('JavaScript exception: ' + pageErrors.join(' | '));
   } catch (error) {
     problems.push({ viewport: viewport.name, route, message: clip(error.message), step: 'Open and inspect ' + route });
     if (!storageState && process.env.QA_CAPTURE_GUEST_SCREENSHOTS === '1') {
@@ -92,7 +102,7 @@ async function audit(page, route, viewport) {
   }
 }
 
-async function auditCreatePanel(page, { opener, title, action }) {
+async function auditCreatePanel(page, { opener, title, action }, inspectAccessibility) {
   const button = page.getByRole('button', { name: opener, exact: true });
   await button.click({ timeout: 5000 });
   const panel = page.getByRole('dialog', { name: title, exact: true });
@@ -112,11 +122,15 @@ async function auditCreatePanel(page, { opener, title, action }) {
   if (!await panel.evaluate(element => element.contains(document.activeElement))) {
     throw new Error('Keyboard focus escaped the open panel');
   }
+  const accessibility = inspectAccessibility
+    ? await inspectAccessibility(page, '[role="dialog"][aria-modal="true"]')
+    : undefined;
   await page.keyboard.press('Escape');
   await panel.waitFor({ state: 'hidden', timeout: 5000 });
   if (!await button.evaluate(element => element === document.activeElement)) {
     throw new Error('Closing the panel did not restore focus to the opener');
   }
+  return accessibility;
 }
 
 async function auditLedger(page, label) {
@@ -139,11 +153,18 @@ async function auditLedger(page, label) {
 
 async function main() {
   await mkdir(outputDir, { recursive: true });
-  const playwrightPath = path.resolve(process.env.QA_PLAYWRIGHT_MODULE || 'node_modules/playwright/index.mjs');
+  const playwrightPath = path.resolve(process.env.QA_PLAYWRIGHT_MODULE ||
+    fileURLToPath(new URL('../../tools/design-qa/node_modules/playwright/index.mjs', import.meta.url)));
   let browser;
   try {
     const { chromium } = await import(pathToFileURL(playwrightPath).href);
-    browser = await chromium.launch({ headless: true });
+    const inspectAccessibility = process.env.QA_ACCESSIBILITY === '1'
+      ? (await import('../../tools/design-qa/accessibility.mjs')).inspectAccessibility
+      : undefined;
+    browser = await chromium.launch({
+      headless: true,
+      executablePath: process.env.QA_CHROMIUM_EXECUTABLE || undefined,
+    });
     for (const viewport of viewports) {
       const context = await browser.newContext({
         viewport: { width: viewport.width, height: viewport.height },
@@ -160,7 +181,7 @@ async function main() {
       });
       for (const route of routes) {
         const page = await context.newPage();
-        await audit(page, route, viewport);
+        await audit(page, route, viewport, inspectAccessibility);
         await page.close();
       }
       await context.close();
@@ -184,7 +205,14 @@ async function main() {
     ...problems.map(problem => '- FAIL ' + (problem.viewport || '') + ' ' + (problem.route || problem.step) + ': ' + problem.message),
     '',
   ].join('\n');
-  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+  const accessibilitySummary = observations
+    .filter(observation => observation.loginAccessibility)
+    .map(({ viewport, loginAccessibility: { violations, needsReview } }) =>
+      `- axe /login ${viewport}: ${violations.map(({ id, count }) => `${id} (${count})`).join(', ') || 'no violations'}; ${needsReview.length} rules need manual review.`)
+    .join('\n');
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    await appendFile(process.env.GITHUB_STEP_SUMMARY, summary + accessibilitySummary + '\n');
+  }
   process.stdout.write(summary);
   if (problems.length) process.exitCode = 1;
 }

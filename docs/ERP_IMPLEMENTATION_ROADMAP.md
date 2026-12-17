@@ -1,5 +1,44 @@
 # Luminal Factory ERP Implementation Roadmap
 
+## 2026-12-14 — Keyboard focus after moving a project task
+
+Closing the task panel restores keyboard focus to the task in its current
+column. If the card is gone, focus returns to the board itself.
+
+## 2026-12-11 — Project board refresh recovery
+
+A transient task refresh failure leaves the current project’s confirmed board
+visible in read-only mode with retry feedback. Other HTTP client failures clear
+the snapshot, including expired sessions and denied access. A successful reload
+restores the latest data and the actions allowed for that project.
+
+## 2026-12-11 — Project board state navigation
+
+A status selector on narrow project boards jumps directly to the corresponding
+column while keeping focus on the selector. It shows the same columns as the
+board, including optional statuses when visible.
+
+## 2026-12-10 — Project board layout
+
+Project board columns share available width on desktop and use their own
+keyboard-focusable horizontal scroll region when space is limited. Column and
+card surfaces use the ERP design tokens. Task transitions are unchanged.
+
+## 2026-12-10 — Ledger create panel accessibility
+
+The create panel groups transaction details, payment source, beneficiary, and
+attachments. Explicit names cover entry fields and calendar navigation.
+Validation identifies and focuses the relevant field, and a failed write keeps
+entered values available for retry. The finance fixture exercises these
+interactions with mock responses.
+
+## 2026-12-10 — Shared design tokens
+
+[DESIGN.md](../DESIGN.md) maps the radius and color roles for common buttons,
+fields, badges, card and table shells, and right-side editors. Design QA scans
+ERP pages and shared components. Apply these roles when implementing the
+Ledger panel accessibility and Kanban layout proposals.
+
 ## 2026-12-04 — QA-004: ERP create-panel acceptance
 
 Production includes the right-side form conversion in #287 and the project-board

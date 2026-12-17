@@ -66,16 +66,14 @@ jobs:
         run: node --test scripts/qa/erp-browser-contract.node.mjs
 
       - name: Install isolated pinned browser QA package (no app dependency change)
-        env:
-          QA_TOOL_DIR: ${{ runner.temp }}/luminal-browser-qa
         run: |
-          npm install --prefix "$QA_TOOL_DIR" --no-save --ignore-scripts --no-audit --no-fund playwright@1.65.1
-          node "$QA_TOOL_DIR/node_modules/playwright/cli.js" install --with-deps chromium
+          npm ci --prefix tools/design-qa --ignore-scripts --no-audit --no-fund
+          tools/design-qa/node_modules/.bin/playwright install --with-deps chromium
 
       - name: Inspect guest ERP pages, never mutate finance
         env:
           QA_BASE_URL: https://erp.luminalfactory.com
-          QA_PLAYWRIGHT_MODULE: ${{ runner.temp }}/luminal-browser-qa/node_modules/playwright/index.mjs
+          QA_ACCESSIBILITY: "1"
           QA_OUTPUT_DIR: .qa-browser-results
         run: node scripts/qa/erp-browser-smoke.mjs
 
