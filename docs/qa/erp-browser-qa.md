@@ -71,7 +71,8 @@ Owner/Staff vẫn dùng checklist bên dưới.
 
 - Kiểm tra tài khoản Owner: điều hướng, tab theo bàn phím, menu overflow, table loading/empty/error, panel focus/Escape, responsive.
 - Tại Sổ thu chi, chọn một dòng: xác nhận toolbar chỉ hiện thao tác phù hợp. Chọn hai dòng: không được có bulk xác nhận thu/trả, duyệt, gửi email. Bỏ chọn, đổi kỳ, tìm kiếm và sang trang: checkbox phải reset.
-- Chỉ mở/đóng panel Thêm giao dịch, tuyệt đối không click Ghi sổ.
+- Với phiên có quyền nhập liệu, kiểm tra tự động panel **Thêm Giao Dịch** và **Tạo nhân sự** ở bốn kích thước màn hình. Kiểm tra panel bám mép phải, phủ hết chiều cao, thấy nút thao tác ở cuối panel, giữ bàn phím bên trong và trả focus về nút mở khi đóng bằng Escape. Chỉ mở và đóng panel.
+- Kiểm thử panel báo lỗi nếu phiên hết hạn, thiếu quyền vào trang hoặc mất nút mở. Báo cáo đếm các panel thực sự được kiểm tra.
 - Đăng xuất và kiểm tra lại bằng **tài khoản Staff độc lập**. Không dùng một phiên Owner làm bằng chứng Staff.
 - Với từng lỗi: ghi vai trò, viewport, route (không chứa query/token), bước tái hiện, kỳ vọng/thực tế, loại lỗi console, và tham chiếu ảnh đã làm sạch dữ liệu cá nhân. Tạo/cập nhật QA-004, không đăng ảnh nhạy cảm.
 - Codex có thể sửa giao diện và bổ sung test; thay đổi SQL, permission, payroll, email, finance, tự động merge/production mutation cần giữ cổng duyệt riêng.
@@ -79,11 +80,12 @@ Owner/Staff vẫn dùng checklist bên dưới.
 ## Chạy Playwright cục bộ (không thêm dependency ứng dụng)
 
 ```bash
-mkdir -p .qa-local-tool
-npm install --prefix .qa-local-tool --no-save --ignore-scripts --no-audit --no-fund playwright@1.65.1
-node .qa-local-tool/node_modules/playwright/cli.js install chromium
-QA_PLAYWRIGHT_MODULE="$PWD/.qa-local-tool/node_modules/playwright/index.mjs" node scripts/qa/erp-browser-smoke.mjs
+npm ci --prefix tools/design-qa --ignore-scripts --no-audit --no-fund
+tools/design-qa/node_modules/.bin/playwright install chromium
+QA_ACCESSIBILITY=1 node scripts/qa/erp-browser-smoke.mjs
 ```
+
+Xem [Design QA](design-qa.md) để chạy bộ lint, quét mã nguồn và đo Lighthouse.
 
 Báo cáo cục bộ ở `.qa-browser-results/report.json`, đã được ignore. Phiên đăng nhập riêng chỉ được truyền qua `QA_STORAGE_STATE_PATH` trên máy tin cậy; script từ chối cách này khi `GITHUB_ACTIONS=true` và không chụp tự động ảnh authenticated.
 

@@ -3,6 +3,7 @@ const scopes: object[] = [];
 
 export function containModalFocus(root: HTMLElement, options: {
   initialFocus?: string;
+  getReturnFocus?: () => HTMLElement | null;
   onEscape: () => void;
 }) {
   const document = root.ownerDocument;
@@ -48,6 +49,10 @@ export function containModalFocus(root: HTMLElement, options: {
     if (index !== -1) scopes.splice(index, 1);
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('focusin', onFocus, true);
-    if (wasActive && previous?.isConnected) previous.focus();
+    if (wasActive) {
+      const target = options.getReturnFocus?.();
+      if (target?.isConnected) target.focus();
+      else if (previous?.isConnected) previous.focus();
+    }
   };
 }

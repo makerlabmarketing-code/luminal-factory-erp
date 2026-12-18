@@ -101,6 +101,18 @@ describe('modal keyboard focus', () => {
     parentDispose();
   });
 
+  it('returns focus to the mounted replacement when the opener moved to a different column', () => {
+    const { document, root, trigger } = fixture();
+    const replacement = new TestElement(document);
+    const dispose = containModalFocus(root as unknown as HTMLElement, {
+      onEscape: vi.fn(),
+      getReturnFocus: () => replacement as unknown as HTMLElement,
+    });
+    trigger.isConnected = false;
+    dispose();
+    expect(document.activeElement).toBe(replacement);
+  });
+
   it('keeps focus on the panel when all controls are disabled and removes listeners on cleanup', () => {
     const { document, root, trigger } = fixture();
     root.children.forEach(element => { element.disabled = true; });
