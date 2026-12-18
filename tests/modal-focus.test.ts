@@ -12,6 +12,7 @@ class TestElement {
   children: TestElement[] = [];
   constructor(readonly ownerDocument: TestDocument) {}
   focus() {
+    if (this.disabled || !this.visible) return;
     this.ownerDocument.activeElement = this;
     const event = new Event('focusin');
     Object.defineProperty(event, 'target', { value: this });
@@ -57,6 +58,20 @@ describe('modal keyboard focus', () => {
       expect(document.activeElement).toBe(first);
       key(document, 'Escape');
       expect(close).toHaveBeenCalledOnce();
+    } finally { dispose(); }
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('focuses the first available control when the requested field is disabled while loading', () => {
+    const { document, root, trigger, first, last } = fixture();
+    last.disabled = true;
+    const dispose = mount(root, vi.fn(), '#project-member-employee');
+    try {
+      expect(document.activeElement).toBe(first);
+      last.disabled = false;
+      expect(document.activeElement).toBe(first);
+      expect(key(document, 'Tab', true).defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(last);
     } finally { dispose(); }
     expect(document.activeElement).toBe(trigger);
   });
