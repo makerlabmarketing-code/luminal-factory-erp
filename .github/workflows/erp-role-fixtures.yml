@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/erp-role-fixtures.yml'
+      - 'tests/commerce-raffle-information-service.test.ts'
       - 'vitest.config.mjs'
       - 'tsconfig.json'
       - 'package*.json'
@@ -33,4 +34,4 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm test -- tests/qa008-role-fixtures.test.ts
+      - run: npm test
