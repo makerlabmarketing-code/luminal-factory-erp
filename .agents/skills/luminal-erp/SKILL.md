@@ -1,6 +1,6 @@
 ---
 name: luminal-erp
-description: Use for non-trivial Luminal Factory ERP work: operational data correctness, staff/attendance/payroll, production workflow, materials, finance, Supabase or auth boundaries, ERP UI, brownfield architecture, or repository guidance changes.
+description: "Use for non-trivial Luminal Factory ERP work: operational data correctness, staff/attendance/payroll, production workflow, materials, finance, Supabase or auth boundaries, ERP UI, brownfield architecture, or repository guidance changes."
 ---
 
 # Luminal Factory ERP Skill
@@ -19,7 +19,7 @@ Start from [AGENTS.md](../../../AGENTS.md) and load each matching reference belo
 | Architecture or ownership boundaries | [Architecture](references/architecture.md) |
 | ERP behavior, roles, domain states, workflow and payroll | [ERP domain](references/erp-domain.md) |
 | Supabase, migrations, authentication and authorization | [Supabase contract](references/supabase-contract.md) |
-| Forms, tables, accessibility, UI copy and layout | [UI rules](references/ui-rules.md) |
+| Forms, tables, accessibility, UI copy and layout | [Design system](../../../DESIGN.md), [UI rules](references/ui-rules.md), [ERP UI review](../luminal-erp-ui-review/SKILL.md) |
 | TypeScript, React and service conventions | [Coding style](references/coding-style.md) |
 | Roadmap, QA, release evidence and guidance updates | [Development workflow](references/workflow.md) |
 | Direct browser QA | [Browser QA](../../../docs/qa/erp-browser-qa.md) |

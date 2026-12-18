@@ -95,8 +95,8 @@ describe('project creation UX, detail actions, and request cleanup', () => {
     const membershipSection = source('app/admin/projects/[projectId]/ProjectMembershipSection.tsx');
     const projectDetail = `${detailPage}\n${membershipSection}`;
 
-    expect(projectDetail).toMatch(/Nền tảng giao việc chưa sẵn sàng/);
-    expect(projectDetail).toMatch(/Dữ liệu công việc cũ/);
+    expect(projectDetail).toMatch(/Không thể tải công việc/);
+    expect(projectDetail).toMatch(/giữ dữ liệu lần tải trước ở chế độ chỉ xem/);
     expect(projectDetail).toMatch(/Thêm thành viên/);
     expect(projectDetail).toMatch(/Chưa có công việc trong giai đoạn này/);
     expect(projectDetail).toMatch(/Công việc cũ không có giai đoạn hiện tại/);
@@ -106,6 +106,17 @@ describe('project creation UX, detail actions, and request cleanup', () => {
     expect(source('component/AdminSidePanel.tsx')).toContain('Đóng panel');
     expect(projectDetail).toMatch(/Người phụ trách phải là thành viên đang hoạt động/);
     expect(projectDetail).not.toMatch(/Task Assignment Foundation|Task legacy|Sequential workflow|membership ACTIVE|thành viên ACTIVE|cổng migration|read-only|derive read-only|hard delete membership|Server chưa có mutation|state machine/);
+  });
+
+  it('opens the shared create panel with the board filter phase and guards repeat submissions', () => {
+    const page = source('app/admin/projects/[projectId]/page.tsx');
+
+    expect(page).toContain('onClick={() => handleStartCreateTask(boardCreatePhase)}');
+    expect(page).toContain('phase.item.phase_id === boardPhaseId');
+    expect(page).toContain('phase.item.phase_id === creatingTask.phaseId');
+    expect(page).toMatch(/creatingTask && creatingTaskPhase[\s\S]*?<AdminSidePanel[\s\S]*?creatingTaskPhase\.phaseName/);
+    expect(page).toContain('taskActionLoading !== null || taskCreateLock.current || !canStartCreateTask(creatingTaskPhase)');
+    expect(page).toMatch(/taskCreateLock.current = true;[\s\S]*?finally \{\s*taskCreateLock.current = false/);
   });
 
   it('redirects the legacy task list to the canonical project workspace', () => {

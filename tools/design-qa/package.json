@@ -1,0 +1,26 @@
+{
+  "name": "luminal-design-qa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "lint": "designmd lint ../../DESIGN.md",
+    "detect": "cd ../.. && impeccable detect",
+    "lighthouse": "lhci autorun --config=./lighthouserc.json"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@google/design.md": "0.4.0",
+    "@lhci/cli": "0.16.1",
+    "impeccable": "4.13.2",
+    "playwright": "1.65.1"
+  },
+  "overrides": {
+    "@lhci/cli": {
+      "chrome-launcher": "1.2.3"
+    }
+  }
+}

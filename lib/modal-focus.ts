@@ -3,6 +3,7 @@ const scopes: object[] = [];
 
 export function containModalFocus(root: HTMLElement, options: {
   initialFocus?: string;
+  getReturnFocus?: () => HTMLElement | null;
   onEscape: () => void;
 }) {
   const document = root.ownerDocument;
@@ -14,7 +15,8 @@ export function containModalFocus(root: HTMLElement, options: {
     .filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0 && !element.closest('[inert]'));
   const focusFirst = () => (targets()[0] ?? root).focus();
   const initial = options.initialFocus ? root.querySelector<HTMLElement>(options.initialFocus) : null;
-  (initial ?? targets()[0] ?? root).focus();
+  initial?.focus();
+  if (!initial || document.activeElement !== initial) focusFirst();
 
   const onFocus = (event: FocusEvent) => {
     if (isActive() && !root.contains(event.target as Node)) focusFirst();
@@ -47,6 +49,10 @@ export function containModalFocus(root: HTMLElement, options: {
     if (index !== -1) scopes.splice(index, 1);
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('focusin', onFocus, true);
-    if (wasActive && previous?.isConnected) previous.focus();
+    if (wasActive) {
+      const target = options.getReturnFocus?.();
+      if (target?.isConnected) target.focus();
+      else if (previous?.isConnected) previous.focus();
+    }
   };
 }

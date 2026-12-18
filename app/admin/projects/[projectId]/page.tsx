@@ -59,6 +59,7 @@ import {
 type PhaseDisplayStatus = 'ACTIVE' | 'LOCKED' | 'COMPLETED' | 'BLOCKED' | 'REVIEW' | 'CANCELLED';
 type PhaseTaskGroupKey = number | 'unassigned';
 type DisplayTask = WorkflowTask | TaskAssignmentDTO;
+const emptyProjectTasks: TaskAssignmentDTO[] = [];
 
 interface PhaseRecord {
   item: WorkflowSetting;
@@ -351,15 +352,18 @@ export default function ProjectDetailPage() {
   const { showToast, showConfirm } = useNotification();
   const projectId = Number(params.projectId);
   const [items, setItems] = useState<WorkflowSetting[]>([]);
-  const [projectTasks, setProjectTasks] = useState<TaskAssignmentDTO[]>([]);
+  const [taskSnapshot, setTaskSnapshot] = useState<{ projectId: number; tasks: TaskAssignmentDTO[] }>();
+  const tasksReady = taskSnapshot?.projectId === projectId;
+  const projectTasks = tasksReady ? taskSnapshot.tasks : emptyProjectTasks;
   const [boardPhaseId, setBoardPhaseId] = useState<number | null>(null);
   const [taskView, setTaskView] = useState<'board' | 'list'>('board');
   const taskRequest = useRef(0);
   const [taskLoadBlocked, setTaskLoadBlocked] = useState(false);
-  const [tasksReady, setTasksReady] = useState(false);
+  const [taskRefreshing, setTaskRefreshing] = useState(false);
   const [canCreateTasks, setCanCreateTasks] = useState(false);
   const [taskActionLoading, setTaskActionLoading] = useState<number | null>(null);
   const [editingTask, setEditingTask] = useState<TaskEditState | null>(null);
+  const taskCreateLock = useRef(false);
   const [creatingTask, setCreatingTask] = useState<TaskCreateState | null>(null);
   const [taskTitleError, setTaskTitleError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -415,21 +419,30 @@ export default function ProjectDetailPage() {
 
   const refreshTasks = useCallback(async () => {
     const request = ++taskRequest.current;
+    setTaskRefreshing(true);
+    let recoverable = true;
     try {
       const tasksResponse = await fetchWithTimeout(`/api/admin/projects/${projectId}/tasks`);
-      if (!tasksResponse.ok) throw new Error('task_load_failed');
+      if (!tasksResponse.ok) {
+        recoverable = tasksResponse.status >= 500 || tasksResponse.status === 429;
+        throw new Error('task_load_failed');
+      }
       const payload = await tasksResponse.json() as { tasks?: TaskAssignmentDTO[]; capabilities?: { canCreateTasks?: boolean } };
       if (request !== taskRequest.current) return;
-      setProjectTasks(payload.tasks || []);
+      setTaskSnapshot({ projectId, tasks: payload.tasks || [] });
       setCanCreateTasks(Boolean(payload.capabilities?.canCreateTasks));
       setTaskLoadBlocked(false);
-      setTasksReady(true);
     } catch {
       if (request !== taskRequest.current) return;
-      setProjectTasks([]);
+      setTaskSnapshot(current => recoverable && current?.projectId === projectId ? current : undefined);
+      if (!recoverable) {
+        setEditingTask(null);
+        setCreatingTask(null);
+      }
       setCanCreateTasks(false);
       setTaskLoadBlocked(true);
-      setTasksReady(false);
+    } finally {
+      if (request === taskRequest.current) setTaskRefreshing(false);
     }
   }, [projectId]);
 
@@ -631,6 +644,8 @@ export default function ProjectDetailPage() {
   const memberCount = membershipSummary?.activeMemberCount ?? members.filter((member) => member.status === 'ACTIVE').length;
   const activePhase = phasesWithGates.find((phase) => phase.status === 'ACTIVE' || phase.status === 'BLOCKED' || phase.status === 'REVIEW') || phases.find((phase) => phase.status === 'COMPLETED') || phases[0] || null;
   const selectedPhase = phasesWithGates.find((phase) => phase.item.phase_id === selectedPhaseId) || activePhase;
+  const boardCreatePhase = boardPhaseId === null ? selectedPhase : phasesWithGates.find(phase => phase.item.phase_id === boardPhaseId);
+  const creatingTaskPhase = creatingTask && phasesWithGates.find(phase => phase.item.phase_id === creatingTask.phaseId);
   const editingCurrentTask = editingTask ? projectTasks.find((task) => task.taskId === editingTask.taskId) || null : null;
   const editingTaskIntent = editingTask && editingCurrentTask
     ? describeTaskEditIntent({
@@ -642,6 +657,7 @@ export default function ProjectDetailPage() {
     : null;
   const canSaveEditingTask = Boolean(
     editingTask &&
+    !taskLoadBlocked &&
     taskActionLoading === null &&
     (!editingCurrentTask || hasTaskEditChanges(editingTaskIntent) ||
       editingTask.title.trim() !== editingCurrentTask.title ||
@@ -663,7 +679,7 @@ export default function ProjectDetailPage() {
   };
   const hasMemberManagementPermission = projectDetail.capabilities.canManageMembers && !isProjectCancelled;
   const canManageMembers = hasMemberManagementPermission && membershipAtomicMutationsEnabled;
-  const canManageTasks = projectDetail.capabilities.canManageTasks && !isProjectCancelled;
+  const canManageTasks = projectDetail.capabilities.canManageTasks && !isProjectCancelled && !taskLoadBlocked;
   const phaseStatusPersistenceAvailable = phases.some((phase) => phase.description.phase_status_persistence_available === true);
   const phaseStatusMutationAvailable = phases.some((phase) => phase.description.phase_status_mutation_available === true);
 
@@ -851,19 +867,23 @@ export default function ProjectDetailPage() {
     });
   };
 
-  const handleStartCreateTask = (phase: PhaseRecord) => {
-    if (!canCreateTasks || !phase.item.phase_id || isProjectCancelled) return;
+  const canStartCreateTask = (phase: PhaseRecord | null | undefined) =>
+    canManageTasks && canCreateTasks && Boolean(phase?.item.phase_id) && !phase?.isLocked && !taskLoadBlocked && !phaseLoadFailed;
+
+  const handleStartCreateTask = (phase: PhaseRecord | null | undefined) => {
+    if (!phase?.item.phase_id || !canStartCreateTask(phase)) return;
     setTaskTitleError('');
     setCreatingTask({ phaseId: phase.item.phase_id, title: '', description: '', assigneeEmployeeId: '', deadline: '', comment: '' });
   };
 
   const handleCreateTask = async () => {
-    if (!creatingTask || taskActionLoading) return;
+    if (!creatingTask || taskActionLoading !== null || taskCreateLock.current || !canStartCreateTask(creatingTaskPhase)) return;
     if (!creatingTask.title.trim()) {
       setTaskTitleError('Vui lòng nhập tên công việc.');
       return;
     }
     setTaskTitleError('');
+    taskCreateLock.current = true;
     setTaskActionLoading(0);
     try {
       const response = await fetch(`/api/admin/projects/${projectId}/tasks`, {
@@ -886,6 +906,7 @@ export default function ProjectDetailPage() {
     } catch (error) {
       showToast('Không thể thêm công việc.', error instanceof Error ? error.message : 'Vui lòng thử lại sau.', 'error');
     } finally {
+      taskCreateLock.current = false;
       setTaskActionLoading(null);
     }
   };
@@ -1110,8 +1131,14 @@ export default function ProjectDetailPage() {
 
         {workspaceTab === 'work' && taskLoadBlocked && (
           <section data-error-code="task_load_failed" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-900 bg-amber-950/25 p-4 text-xs text-amber-100">
-            <span>Nền tảng giao việc chưa sẵn sàng. Dữ liệu công việc cũ vẫn hiển thị ở chế độ chỉ xem; thông tin cốt lõi và giai đoạn vẫn có thể xem.</span>
-            <button type="button" onClick={() => void refreshTasks()} className="rounded border border-amber-700 px-3 py-1.5 font-bold">Thử tải lại công việc</button>
+            <span role="status">{tasksReady
+              ? 'Chưa thể cập nhật công việc. Bảng giữ dữ liệu lần tải trước ở chế độ chỉ xem.'
+              : 'Không thể tải công việc. Bạn vẫn có thể xem thông tin dự án và các giai đoạn.'}</span>
+            {(!tasksReady || taskView === 'list') && (
+              <button type="button" onClick={() => void refreshTasks()} disabled={taskRefreshing} className="admin-button-secondary">
+                {taskRefreshing ? 'Đang tải công việc…' : 'Thử tải lại công việc'}
+              </button>
+            )}
           </section>
         )}
 
@@ -1130,18 +1157,26 @@ export default function ProjectDetailPage() {
         )}
         {workspaceTab === 'work' && taskView === 'board' && tasksReady && (
           <section role="tabpanel" id="project-panel-work" aria-labelledby="project-tab-work">
-            <label className="admin-label mb-3 max-w-xs">Giai đoạn
-              <select className="admin-field mt-1" value={boardPhaseId ?? ''} onChange={event => setBoardPhaseId(event.target.value ? Number(event.target.value) : null)}>
-                <option value="">Tất cả giai đoạn</option>
-                {phasesWithGates.filter(phase => phase.item.phase_id).map(phase => <option key={phase.item.key} value={phase.item.phase_id}>{phase.phaseName}</option>)}
-              </select>
-            </label>
+            <div className="mb-3 flex flex-wrap items-end gap-3">
+              <label className="admin-label w-full max-w-xs">Giai đoạn
+                <select className="admin-field mt-1" value={boardPhaseId ?? ''} onChange={event => setBoardPhaseId(event.target.value ? Number(event.target.value) : null)}>
+                  <option value="">Tất cả giai đoạn</option>
+                  {phasesWithGates.filter(phase => phase.item.phase_id).map(phase => <option key={phase.item.key} value={phase.item.phase_id}>{phase.phaseName}</option>)}
+                </select>
+              </label>
+              {canManageTasks && canCreateTasks && (
+                <button type="button" className="admin-button-primary" disabled={!canStartCreateTask(boardCreatePhase)}
+                  onClick={() => handleStartCreateTask(boardCreatePhase)}>
+                  <Plus className="h-4 w-4" aria-hidden="true" /> Thêm công việc
+                </button>
+              )}
+            </div>
             <TaskBoard key={projectId} cards={projectTasks.filter(task => !boardPhaseId || task.phaseId === boardPhaseId).map(task => ({
               id: task.taskId, title: task.title, description: task.description, status: task.status, deadline: task.deadline,
               assignee: task.assigneeFullName, phase: phasesWithGates.find(phase => phase.item.phase_id === task.phaseId)?.phaseName,
-            }))} getTransitions={card => projectCapabilities.canManageTasks && !isProjectCancelled
+            }))} getTransitions={card => canManageTasks
               ? allowedNextTaskStatuses(card.status).filter(status => status !== card.status) : []}
-              onMove={moveBoardTask} onRefresh={refreshTasks} connected={taskBoardConnected} />
+              onMove={moveBoardTask} onRefresh={refreshTasks} connected={taskBoardConnected} refreshing={taskRefreshing} />
           </section>
         )}
         {workspaceTab === 'work' && (taskView === 'list' || !tasksReady) && (
@@ -1178,7 +1213,7 @@ export default function ProjectDetailPage() {
                         <span className="rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-300">{phaseStatusLabel(selectedPhase.status)}</span>
                       </div>
                     </div>
-                    <button type="button" onClick={() => handleStartCreateTask(selectedPhase)} disabled={!projectCapabilities.canManageTasks || !canCreateTasks || isProjectCancelled || selectedPhase.isLocked || taskLoadBlocked} className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500">
+                    <button type="button" onClick={() => handleStartCreateTask(selectedPhase)} disabled={!canStartCreateTask(selectedPhase)} className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500">
                       <Plus className="h-4 w-4" /> Thêm công việc vào giai đoạn
                     </button>
                     <div className="flex flex-wrap gap-2">
@@ -1506,7 +1541,7 @@ export default function ProjectDetailPage() {
           </AdminSidePanel>
         )}
 
-        {editingTask && (
+        {editingTask && tasksReady && (
           <AdminSidePanel
             title="Sửa công việc con"
             description="Người phụ trách phải là thành viên đang hoạt động của dự án."
@@ -1550,16 +1585,16 @@ export default function ProjectDetailPage() {
           </AdminSidePanel>
         )}
 
-        {creatingTask && selectedPhase && (
+        {creatingTask && creatingTaskPhase && (
           <AdminSidePanel
             title="Thêm công việc"
-            description={`Dự án: ${projectDetail.name} · Giai đoạn: ${selectedPhase.phaseName}`}
+            description={`Dự án: ${projectDetail.name} · Giai đoạn: ${creatingTaskPhase.phaseName}`}
             initialFocus="#create-task-name"
             busy={taskActionLoading !== null}
             onClose={() => setCreatingTask(null)}
             actions={<>
               <button type="button" disabled={taskActionLoading !== null} onClick={() => setCreatingTask(null)} className="rounded border border-slate-700 px-3 py-2 text-xs font-bold text-slate-300">Hủy</button>
-              <button type="button" disabled={taskActionLoading !== null} onClick={handleCreateTask} className="rounded bg-cyan-600 px-3 py-2 text-xs font-bold text-white disabled:bg-slate-800">{taskActionLoading !== null ? 'Đang lưu...' : 'Thêm công việc'}</button>
+              <button type="button" disabled={taskActionLoading !== null || !canStartCreateTask(creatingTaskPhase)} onClick={handleCreateTask} className="rounded bg-cyan-600 px-3 py-2 text-xs font-bold text-white disabled:bg-slate-800">{taskActionLoading !== null ? 'Đang lưu...' : 'Thêm công việc'}</button>
             </>}
           >
             <div className="mt-4 space-y-3 text-xs">

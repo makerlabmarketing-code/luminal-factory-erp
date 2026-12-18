@@ -1,12 +1,65 @@
 # Luminal Factory ERP Implementation Roadmap
 
+## 2026-12-14 — Keyboard focus after moving a project task
+
+Closing the task panel restores keyboard focus to the task in its current
+column. If the card is gone, focus returns to the board itself.
+
+## 2026-12-11 — Project board refresh recovery
+
+A transient task refresh failure leaves the current project’s confirmed board
+visible in read-only mode with retry feedback. Other HTTP client failures clear
+the snapshot, including expired sessions and denied access. A successful reload
+restores the latest data and the actions allowed for that project.
+
+## 2026-12-11 — Project board state navigation
+
+A status selector on narrow project boards jumps directly to the corresponding
+column while keeping focus on the selector. It shows the same columns as the
+board, including optional statuses when visible.
+
+## 2026-12-10 — Project board layout
+
+Project board columns share available width on desktop and use their own
+keyboard-focusable horizontal scroll region when space is limited. Column and
+card surfaces use the ERP design tokens. Task transitions are unchanged.
+
+## 2026-12-10 — Ledger create panel accessibility
+
+The create panel groups transaction details, payment source, beneficiary, and
+attachments. Explicit names cover entry fields and calendar navigation.
+Validation identifies and focuses the relevant field, and a failed write keeps
+entered values available for retry. The finance fixture exercises these
+interactions with mock responses.
+
+## 2026-12-10 — Shared design tokens
+
+[DESIGN.md](../DESIGN.md) maps the radius and color roles for common buttons,
+fields, badges, card and table shells, and right-side editors. Design QA scans
+ERP pages and shared components. Apply these roles when implementing the
+Ledger panel accessibility and Kanban layout proposals.
+
+## 2026-12-04 — QA-004: ERP create-panel acceptance
+
+Production includes the right-side form conversion in #287 and the project-board
+create action in #286. Browser CI for production commit `b0bbb6f` passed in guest
+mode across four viewports. The local private-session check now requires access to
+Finance and Employees and verifies both create panels, including right alignment,
+visible footer actions and focus restoration. An expired session now fails the
+check instead of skipping it.
+
+Next acceptance is read-only with an authorized ERP session for panel checks,
+then the create/assign → submit → review flow in a designated QA project.
+Guest and offline checks do not certify an authenticated business workflow.
+See [browser QA](qa/erp-browser-qa.md).
+
 ## 2026-11-28 — QA-004 and working rules checkpoint
 
 | Item | Verified state | Next evidence |
 | --- | --- | --- |
 | ERP add/edit panels | [PR #287](https://github.com/makerlabmarketing-code/luminal-factory-erp/pull/287) merged as `4fab988`. [Vercel Production](https://vercel.com/duy-s-projects4/luminal-factory-erp/7e6GJM1BUApRpJzX4EKt5iDu7pBj) is ready with `erp.luminalfactory.com` assigned. The sign-in screen loaded. | Open, tab through, and cancel representative forms in a signed-in browser. Check a narrow viewport. |
 | QA project #23 | The previous production run completed assignment, submission, return for revision, approval and completion with a dual-role account. | Capture why save sometimes needs a second click. Verify independent-role access with separate accounts when available. |
-| New task on the board | [PR #286](https://github.com/makerlabmarketing-code/luminal-factory-erp/pull/286) remains open and GitHub reports a merge conflict after #287. Its earlier preview passed. | Reconcile its project detail changes with #287 before release. Verify visibility in the Staff tab without manual refresh and trace a missing insert event separately. |
+| New task on the board | [PR #286](https://github.com/makerlabmarketing-code/luminal-factory-erp/pull/286) was subsequently merged (22ab80b). | Verify new tasks appear for Staff without manual refresh. PR #289 tracks the proposed insert event. |
 
 For current priority, use [Điều phối ERP & Commerce](https://docs.google.com/spreadsheets/d/1R9HKuFyYe4xrYbvVD-6abV1Br-_c6Jia6G9O0geKCxY/edit#gid=847920559). Existing implementation entries below retain their historical evidence.
 
