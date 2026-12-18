@@ -318,9 +318,19 @@ describe('auth flow helpers', () => {
     const viewState = resolveUpdatePasswordViewState({ errorCode: 'otp_expired' }, 'invalid');
 
     expect(viewState.resendHref).toBe('/auth/forgot-password');
+    expect(viewState.loginHref).toBe('/login');
+  });
+
+  it('sends expired and unverified invite screens directly to shared login', () => {
+    const expiredInvite = resolveUpdatePasswordViewState({ errorCode: 'otp_expired', mode: 'invite' }, 'checking');
+    const unverifiedInvite = resolveUpdatePasswordViewState({ mode: 'invite' }, 'invalid');
+
+    expect(expiredInvite.resendHref).toBe('/login');
+    expect(unverifiedInvite.resendHref).toBe('/login');
   });
 
   it('cleans auth error parameters from the update-password URL', () => {
     expect(cleanUpdatePasswordUrl()).toBe('/auth/update-password');
+    expect(cleanUpdatePasswordUrl('invite')).toBe('/auth/update-password?mode=invite');
   });
 });

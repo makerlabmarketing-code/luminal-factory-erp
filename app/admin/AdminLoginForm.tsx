@@ -15,17 +15,16 @@ import {
 } from '@/utils/auth/admin-login';
 
 interface AdminLoginFormProps {
-  message?: string;
   nextPath?: string;
 }
 
-export default function AdminLoginForm({ message, nextPath }: AdminLoginFormProps) {
+export default function AdminLoginForm({ nextPath }: AdminLoginFormProps) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const { hideGlobalLoading, setGlobalLoadingMessage, showGlobalLoading } = useGlobalLoading();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState(message || '');
+  const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
   const [authStep, setAuthStep] = useState<AdminLoginStep | null>(null);
   const [authStepStatus, setAuthStepStatus] = useState<number | null>(null);
@@ -83,7 +82,7 @@ export default function AdminLoginForm({ message, nextPath }: AdminLoginFormProp
             <LuminalLogo size={64} />
           </div>
           <h1 className="text-xl font-bold tracking-tight">Đăng nhập ERP</h1>
-          <p className="text-xs text-slate-500">Truy cập khu vực vận hành Luminal Factory</p>
+          <p className="text-xs text-slate-400">Truy cập khu vực vận hành Luminal Factory</p>
         </div>
 
         <div className="space-y-2">
@@ -109,7 +108,7 @@ export default function AdminLoginForm({ message, nextPath }: AdminLoginFormProp
             autoComplete="current-password"
             required
           />
-          {error && <p className="text-[11px] text-red-400 text-center font-bold">{error}</p>}
+          {error && <p role="alert" className="text-[11px] text-red-400 text-center font-bold">{error}</p>}
           {checking && authStep && !error && (
             <p className="text-[11px] text-slate-400 text-center font-bold" data-auth-step={authStep}>
               {ADMIN_LOGIN_STEP_MESSAGES[authStep]}

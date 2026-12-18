@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
-import { Mail, RefreshCcw } from 'lucide-react';
+import { ButtonLoadingState } from '@/component/GlobalLoading';
+import { LuminalLogo } from '@/component/LuminalLogo';
 import { supabase } from '@/utils/supabase/client';
 import {
   getPasswordRecoveryConfigurationError,
@@ -50,16 +51,16 @@ export default function ForgotPasswordForm() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-950 flex items-center justify-center p-6 text-slate-100 font-sans">
+    <main className="flex min-h-screen items-center justify-center bg-slate-950 p-4 font-sans text-white">
       <form
         onSubmit={handleSubmit}
-        className="admin-card w-full max-w-sm space-y-5 p-6 sm:p-8"
+        className="admin-card luminal-brand-rim w-full max-w-sm space-y-5 p-6 sm:p-8"
       >
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 bg-purple-500/10 border border-purple-500/20 text-purple-400 rounded-2xl flex items-center justify-center mx-auto">
-            <Mail className="w-5 h-5" />
+          <div className="flex justify-center">
+            <LuminalLogo size={64} />
           </div>
-          <h1 className="text-base font-bold">Quên mật khẩu</h1>
+          <h1 className="text-xl font-bold tracking-tight">Quên mật khẩu</h1>
           <p className="text-xs text-slate-400">Nhập email để nhận hướng dẫn đặt lại mật khẩu.</p>
         </div>
 
@@ -94,12 +95,12 @@ export default function ForgotPasswordForm() {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full bg-purple-600 hover:bg-purple-700 disabled:opacity-60 p-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1"
+          className="admin-button-primary w-full"
         >
-          {submitting ? <RefreshCcw className="w-3.5 h-3.5 animate-spin" /> : 'Gửi hướng dẫn'}
+          <ButtonLoadingState loading={submitting} loadingText="Đang gửi..." idleText="Gửi hướng dẫn" />
         </button>
 
-        <Link href="/admin/dashboard" className="block text-center text-xs text-slate-400 hover:text-slate-100">
+        <Link href="/login" className="block text-center text-xs text-slate-400 hover:text-slate-100">
           Quay lại đăng nhập
         </Link>
       </form>
