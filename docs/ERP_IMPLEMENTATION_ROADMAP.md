@@ -53,6 +53,16 @@ then the create/assign → submit → review flow in a designated QA project.
 Guest and offline checks do not certify an authenticated business workflow.
 See [browser QA](qa/erp-browser-qa.md).
 
+## 2026-11-28 — QA-004 and working rules checkpoint
+
+| Item | Verified state | Next evidence |
+| --- | --- | --- |
+| ERP add/edit panels | [PR #287](https://github.com/makerlabmarketing-code/luminal-factory-erp/pull/287) merged as `4fab988`. [Vercel Production](https://vercel.com/duy-s-projects4/luminal-factory-erp/7e6GJM1BUApRpJzX4EKt5iDu7pBj) is ready with `erp.luminalfactory.com` assigned. The sign-in screen loaded. | Open, tab through, and cancel representative forms in a signed-in browser. Check a narrow viewport. |
+| QA project #23 | The previous production run completed assignment, submission, return for revision, approval and completion with a dual-role account. | Capture why save sometimes needs a second click. Verify independent-role access with separate accounts when available. |
+| New task on the board | [PR #286](https://github.com/makerlabmarketing-code/luminal-factory-erp/pull/286) was subsequently merged (22ab80b). | Verify new tasks appear for Staff without manual refresh. PR #289 tracks the proposed insert event. |
+
+For current priority, use [Điều phối ERP & Commerce](https://docs.google.com/spreadsheets/d/1R9HKuFyYe4xrYbvVD-6abV1Br-_c6Jia6G9O0geKCxY/edit#gid=847920559). Existing implementation entries below retain their historical evidence.
+
 ## 2026-11-05 — E-012 concurrency acceptance continuation
 
 Added a dedicated read-only-permission CI job running the existing five overlapping
