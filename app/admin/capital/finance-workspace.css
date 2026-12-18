@@ -113,7 +113,7 @@
     width: 100%;
     max-width: none;
     max-height: calc(100dvh - 1rem);
-    border-radius: 1rem;
+    border-radius: var(--radius-surface);
   }
 }
 

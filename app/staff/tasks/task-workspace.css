@@ -35,7 +35,7 @@
   }
 
   .task-workspace :where([class*='rounded-2xl']) {
-    border-radius: 0.875rem;
+    border-radius: var(--radius-surface);
   }
 
   .task-workspace :where(input, textarea) {

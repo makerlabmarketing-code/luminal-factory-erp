@@ -1,6 +1,6 @@
 # UI and UX Rules
 
-This file owns durable ERP UI direction, application shell expectations, page patterns, responsive behavior, accessibility, and advisory UI-reference boundaries.
+This file owns ERP interaction, application shell behavior, operational page patterns, responsive acceptance, accessibility, and Vietnamese copy. The [design record](../../../../DESIGN.md) documents visual tokens and component usage. Read both for ERP UI changes.
 
 ## Experience Direction
 
@@ -242,19 +242,25 @@ Use tables for dense comparable records.
 
 Support appropriate sorting, filtering, pagination or virtualization, empty states, loading states, and error states.
 
-Keep primary actions discoverable.
+Keep the page action, filters, counts, and selection controls next to their table. Make the primary action discoverable. Keep horizontal overflow inside the table or Kanban rail and preserve access to row actions.
 
 Put row actions where they support the primary task; move secondary or rare actions into a lower-emphasis control.
 
 ## Forms
 
-Use explicit labels.
+Use [AdminSidePanel](../../../../component/AdminSidePanel.tsx) for admin forms
+that create or edit records, including finance, employees, and projects. Open it
+from the current view so the user retains context. On narrow screens, allow the
+panel to fill the width and keep its form body independently scrollable.
 
-Show validation near the relevant field.
-
-Protect destructive or high-impact operations with appropriate confirmation.
-
-Preserve user input after a failed submission.
+- Use a Vietnamese action title, explicit field labels, and relevant help text.
+- Put Lưu/Hủy in the shared footer. Keep the controls reachable with zoom and
+  long forms. Expose the busy state and prevent repeated submission while saving.
+- Place validation beside its field, link the message accessibly, and keep entered
+  values on failure. Keep focus within the panel while open and restore focus to
+  the trigger on close. Honor Escape when a save is idle.
+- Use a concise confirmation dialog for destructive or high-impact actions and
+  for discarding unsaved changes when the form needs that protection.
 
 ## Staff Portal
 
@@ -310,7 +316,7 @@ Requirements:
 - important actions remain accessible
 - keyboard navigation works
 - focus states are visible
-- icon-only buttons have labels or tooltips
+- icon-only buttons have accessible names and use tooltips when visible clarification helps
 - forms expose validation correctly
 - status does not rely on color alone
 - dialogs manage focus correctly
@@ -336,13 +342,16 @@ Translate reference layouts into real Luminal Factory ERP data and workflow need
 
 Use Lucide icons where they fit the existing repository guidance. Do not introduce a second icon system only because an advisory skill recommends it.
 
-## UI UX Pro Max
+## UI Review
 
-Use `.codex/skills/ui-ux-pro-max/SKILL.md` only as advisory design intelligence under the authority order in `AGENTS.md`.
+Use the color and radius roles in [DESIGN.md](../../../../DESIGN.md) before
+adding a local value. Check controls, badges, cards, tables, and panels across
+workspaces. Compare text hierarchy, spacing, contrast, and default, hover,
+focus, disabled, loading, empty, and error states where applicable. Use
+phone, tablet, and desktop widths. Check keyboard order and the visibility
+of the primary action when a panel body scrolls.
 
-Apply only checklist items that fit a Next.js web ERP.
-
-Ignore React Native-only assumptions, mobile-app-only safe-area rules, and any requirement that conflicts with this repository's stack or existing design system.
+Use the [ERP UI review](../../luminal-erp-ui-review/SKILL.md) for evidence and browser coverage. Treat UI UX Pro Max and reference sites as advisory inputs under `AGENTS.md`. Select web ERP patterns that support the current workflow, data density, and approved vocabulary.
 
 ## Global Overlay and Notification Rule
 
@@ -355,3 +364,6 @@ No success, warning, validation, or error message may appear behind a modal, dra
 All user-facing messages must be clear Vietnamese messages and must not expose raw infrastructure errors.
 
 Do not treat Phosphor icons as mandatory. Prefer Lucide, Shadcn UI, Radix UI, and Efferd-inspired structure according to repository guidance.
+
+Use the [Design QA guide](../../../../docs/qa/design-qa.md) for the pinned tools,
+browser evidence, and performance checks.
