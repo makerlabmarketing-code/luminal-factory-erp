@@ -10,7 +10,7 @@ it('maps a drop to a permitted transition and keeps a move within the same colum
   expect(dropStatus('ON_HOLD', todo, ['READY'])).toBe('READY');
 });
 
-it('sends a private empty signal only for committed task status changes and scopes subscriptions to project access', async () => {
+it('sends private empty signals for committed status changes and task inserts with project access', async () => {
   const db = new PGlite();
   const sql = (name: string) => readFileSync(`supabase/drafts/task-board-realtime/${name}.sql`, 'utf8');
   try {
@@ -46,6 +46,40 @@ it('sends a private empty signal only for committed task status changes and scop
     await db.exec("set test.topic = 'erp:task-board:invalid';");
     expect((await db.query('select * from realtime.messages')).rows).toEqual([]);
     await db.exec('reset role;');
+    await db.exec(sql('insert-forward'));
+    expect((await db.query(sql('insert-validation'))).rows).toEqual([{
+      insert_trigger_active: true,
+      status_trigger_preserved: true,
+      anon_can_execute: false,
+      authenticated_can_execute: false,
+    }]);
+    await db.exec('truncate realtime.messages');
+    await db.exec(`
+      insert into public.tasks values (31,7,'READY','One'),(32,7,'READY','Two'),
+        (33,8,'READY','Three'),(34,null,'READY','No project');
+    `);
+    await db.exec(`
+      begin;
+      insert into public.tasks values (35,7,'READY','Rolled back');
+      rollback;
+      insert into public.tasks select 36,7,'READY','Empty batch' where false;
+    `);
+    expect((await db.query('select payload, event, topic, private from realtime.messages order by topic')).rows)
+      .toEqual([7, 8].map(projectId => ({
+        payload: {}, event: 'tasks-changed', topic: `erp:task-board:${projectId}`, private: true,
+      })));
+    await db.exec("set role authenticated; set test.topic = 'erp:task-board:7';");
+    expect((await db.query('select topic from realtime.messages')).rows).toEqual([{ topic: 'erp:task-board:7' }]);
+    await db.exec("set test.topic = 'erp:task-board:8';");
+    expect((await db.query('select topic from realtime.messages')).rows).toEqual([]);
+    await db.exec('reset role;');
+    await db.exec(sql('insert-rollback'));
+    await db.exec(`
+      truncate realtime.messages;
+      insert into public.tasks values (37,7,'READY','After rollback');
+      update public.tasks set status = 'IN_PROGRESS' where id = 37;
+    `);
+    expect((await db.query('select topic from realtime.messages')).rows).toEqual([{ topic: 'erp:task-board:7' }]);
     await db.exec(sql('rollback'));
     expect((await db.query("select 1 from pg_trigger where tgname = 'erp_task_board_status_changed'")).rows).toEqual([]);
   } finally {
