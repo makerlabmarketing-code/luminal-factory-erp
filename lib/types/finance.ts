@@ -1,3 +1,45 @@
+export type ExpenseGroup = 'PAYROLL' | 'MATERIAL' | 'OTHER';
+
+export type LedgerPeriodMode = 'quarter' | 'month' | 'all';
+
+export interface ExpenseGroupDefaultPayer {
+  code: ExpenseGroup;
+  label: string;
+  shareholderId: number | null;
+}
+
+export interface MonthlyLedgerBreakdown {
+  monthPeriod: string;
+  cashCapital: number;
+  revenue: number;
+  income: number;
+  fundExpense: number;
+  selfPaidByPerson: Array<{ person: string; amount: number }>;
+  selfPaidTotal: number;
+  totalExpense: number;
+  advanceRefunds: number;
+  netCashChange: number;
+  pending: number;
+}
+
+export interface ShareholderContributionSummary {
+  shareholderId: number | string;
+  name: string;
+  cashCapital: number;
+  pendingCapital: number;
+  selfPaidTotal: number;
+  refundedTotal: number;
+  selfPaidOutstanding: number;
+  totalContribution: number;
+  byExpenseGroup: {
+    PAYROLL: number;
+    MATERIAL: number;
+    OTHER: number;
+    UNCLASSIFIED: number;
+  };
+  advances: PersonalAdvance[];
+}
+
 export interface FinancialLedgerEntry {
   cancelled_at?: string | null;
   id: number | string;
@@ -30,6 +72,7 @@ export interface FinancialLedgerEntry {
   rejection_reason?: string | null;
   source_type?: string | null;
   source_reference?: string | null;
+  expense_group?: ExpenseGroup | null;
   idempotency_key?: string | null;
   attachments?: FinanceAttachment[];
   salaryEmailStatus?: import('../salary-payment').SalaryEmailStatus | null;
@@ -41,6 +84,7 @@ export interface PersonalAdvance {
   person: string;
   category: string;
   month_period: string;
+  expense_group?: ExpenseGroup | null;
   advanced: number | string;
   refunded: number | string;
 }
@@ -71,6 +115,7 @@ export interface AdminLedgerMutationInput {
   requestedBy?: string | null;
   isPaid: boolean;
   expenseSourceId?: string | null;
+  expenseGroup?: ExpenseGroup | null;
   idempotencyKey?: string | null;
 }
 

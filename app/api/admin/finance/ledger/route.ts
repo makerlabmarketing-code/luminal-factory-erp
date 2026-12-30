@@ -19,7 +19,19 @@ async function jsonBody(request: Request): Promise<Record<string, unknown>> {
 
 export async function GET(request: Request) {
   try {
-    const month = new URL(request.url).searchParams.get('month') || '';
+    const params = new URL(request.url).searchParams;
+    const mode = params.get('mode');
+    if (mode === 'quarter') {
+      return NextResponse.json(await listAdminFinancialLedger({
+        mode: 'quarter',
+        year: Number(params.get('year')),
+        quarter: Number(params.get('quarter')) as 1 | 2 | 3 | 4,
+      }), { headers: { 'Cache-Control': 'no-store' } });
+    }
+    if (mode === 'all') {
+      return NextResponse.json(await listAdminFinancialLedger({ mode: 'all' }), { headers: { 'Cache-Control': 'no-store' } });
+    }
+    const month = params.get('month') || '';
     return NextResponse.json(await listAdminFinancialLedger(month), { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return failure(error);

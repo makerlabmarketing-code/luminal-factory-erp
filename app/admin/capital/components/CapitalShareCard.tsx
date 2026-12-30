@@ -1,69 +1,170 @@
 // app/admin/capital/components/CapitalShareCard.tsx
 'use client';
-import { ShieldCheck, User } from 'lucide-react';
-import type { FinancialLedgerEntry } from '@/lib/types/finance';
+
+import { useState } from 'react';
+import { ShieldCheck, User, ChevronDown, ChevronUp } from 'lucide-react';
+import { EXPENSE_GROUP_LABELS } from '@/lib/system-metadata-defaults';
+import type { PersonalAdvance, ShareholderContributionSummary } from '@/lib/types/finance';
 
 interface CapitalShareCardProps {
-  ledgerData: FinancialLedgerEntry[];
+  periodContributions: ShareholderContributionSummary[];
+  allTimeContributions: ShareholderContributionSummary[];
+  periodLabel: string;
+  canPay: boolean;
+  onRefund: (advance: PersonalAdvance) => void;
 }
 
-export default function CapitalShareCard({ ledgerData }: CapitalShareCardProps) {
-  const memberStats = new Map<string, { name: string; totalCash: number; totalAsset: number; pending: number }>();
-  for (const item of ledgerData) {
-    if (item.type !== 'VON_GOP' || item.source_type === 'PERSONAL_ADVANCE' || item.cancelled_at) continue;
-    if (!item.is_paid && item.source_type !== 'MONTHLY_CAPITAL') continue;
+const formatMoney = (amount: number) => `${Math.round(amount).toLocaleString('vi-VN')} đ`;
 
-    const name = item.payer_name || item.requested_by || 'Chưa xác định';
-    const stats = memberStats.get(name) ?? { name, totalCash: 0, totalAsset: 0, pending: 0 };
-    const amount = Number(item.amount) || 0;
-    if (!item.is_paid) stats.pending += amount;
-    else if (item.sub_type === 'HIEN_VAT') stats.totalAsset += amount;
-    else stats.totalCash += amount;
-    memberStats.set(name, stats);
-  }
-  const members = Array.from(memberStats.values());
+export default function CapitalShareCard({
+  periodContributions,
+  allTimeContributions,
+  periodLabel,
+  canPay,
+  onRefund,
+}: CapitalShareCardProps) {
+  const [scope, setScope] = useState<'period' | 'all'>('all');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const items = scope === 'period' ? periodContributions : allTimeContributions;
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
-      <div className="flex justify-between items-center border-b border-slate-800 pb-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-blue-500" /> Đóng góp theo kỳ
-        </h3>
-        <span className="text-[10px] text-slate-500 font-mono">Kỳ đang xem</span>
+    <section aria-label="Đóng góp của cổ đông" className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 text-blue-400" aria-hidden="true" />
+          <h2 className="text-sm font-semibold text-slate-100">Đóng góp của cổ đông</h2>
+        </div>
+        <div role="group" aria-label="Phạm vi đóng góp cổ đông" className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5 text-xs">
+          <button
+            type="button"
+            aria-pressed={scope === 'period'}
+            onClick={() => setScope('period')}
+            className={`rounded-md px-3 py-1.5 font-medium transition ${scope === 'period' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            {periodLabel}
+          </button>
+          <button
+            type="button"
+            aria-pressed={scope === 'all'}
+            onClick={() => setScope('all')}
+            className={`rounded-md px-3 py-1.5 font-medium transition ${scope === 'all' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'}`}
+          >
+            Từ đầu tới nay
+          </button>
+        </div>
       </div>
 
-      {members.length === 0 ? (
-        <p className="text-xs text-slate-500 italic text-center py-2">Chưa ghi nhận dữ liệu đóng góp vốn trong kỳ này.</p>
+      {items.length === 0 ? (
+        <p className="py-2 text-center text-xs text-slate-400">Chưa có dữ liệu đóng góp của cổ đông.</p>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {members.map(({ name, totalCash, totalAsset, pending }) => {
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {items.map((member) => {
+            const key = String(member.shareholderId);
+            const isExpanded = expandedId === key;
+            const groupRows = (['PAYROLL', 'MATERIAL', 'OTHER', 'UNCLASSIFIED'] as const)
+              .map((code) => ({ code, label: EXPENSE_GROUP_LABELS[code], amount: member.byExpenseGroup[code] }))
+              .filter((row) => row.amount > 0);
+            const refundableAdvances = member.advances.filter((adv) => Number(adv.advanced) - Number(adv.refunded) > 0);
+
             return (
-              <div key={name} className="bg-slate-950 border border-slate-800/60 rounded-xl p-3.5 space-y-2.5">
-                <div className="flex items-center gap-2 text-slate-200 font-bold text-xs">
-                  <div className="bg-slate-900 p-1 rounded-lg border border-slate-800">
-                    <User className="w-3.5 h-3.5 text-slate-400" />
+              <div key={key} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="rounded-lg border border-slate-800 bg-slate-900 p-1.5">
+                      <User className="h-4 w-4 text-slate-300" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-100">{member.name}</h3>
+                      <p className="text-xs text-slate-400">Tổng đã đóng góp</p>
+                    </div>
                   </div>
-                  <span>{name}</span>
+                  <p className="text-lg font-bold tabular-nums text-emerald-300">
+                    {formatMoney(member.totalContribution)}
+                  </p>
                 </div>
-                
-                <div className="grid grid-cols-2 gap-2 text-[11px] font-mono leading-relaxed">
-                  <div className="bg-slate-900/40 p-2 rounded-lg border border-slate-800/40">
-                    <span className="text-slate-500 block text-[9px] uppercase font-sans font-bold">Đã góp vào quỹ</span>
-                    <span className="text-emerald-400 font-bold">+{totalCash.toLocaleString()} đ</span>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="rounded-lg border border-slate-800/80 bg-slate-900/60 p-3">
+                    <span className="block text-xs text-slate-400">Góp vào tiền chung</span>
+                    <span className="mt-1 block text-sm font-bold tabular-nums text-emerald-400">
+                      {formatMoney(member.cashCapital)}
+                    </span>
+                    {member.pendingCapital > 0 && (
+                      <span className="mt-0.5 block text-[11px] text-amber-300">Chờ nhận {formatMoney(member.pendingCapital)}</span>
+                    )}
                   </div>
-                  <div className="bg-slate-900/40 p-2 rounded-lg border border-slate-800/40">
-                    <span className="text-slate-500 block text-[9px] uppercase font-sans font-bold">Đối ứng cũ trong kỳ</span>
-                    <span className="text-amber-400 font-bold">+{totalAsset.toLocaleString()} đ</span>
+                  <div className="rounded-lg border border-slate-800/80 bg-slate-900/60 p-3">
+                    <span className="block text-xs text-slate-400">Tự chi cho xưởng</span>
+                    <span className="mt-1 block text-sm font-bold tabular-nums text-amber-300">
+                      {formatMoney(member.selfPaidOutstanding)}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-slate-400">Tách riêng để hoàn sau</span>
                   </div>
                 </div>
-                {pending > 0 && (
-                  <p className="text-xs text-amber-300">Chờ thu {pending.toLocaleString('vi-VN')} đ</p>
+
+                {member.refundedTotal > 0 && (
+                  <p className="text-xs text-slate-400">
+                    Đã hoàn lại từ tiền chung: <strong className="tabular-nums text-slate-200">{formatMoney(member.refundedTotal)}</strong>
+                  </p>
+                )}
+
+                {(groupRows.length > 0 || refundableAdvances.length > 0) && (
+                  <div className="border-t border-slate-800/80 pt-2">
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() => setExpandedId(isExpanded ? null : key)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-cyan-300 hover:text-cyan-200"
+                    >
+                      {isExpanded ? <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {isExpanded ? 'Ẩn chi tiết tự chi' : 'Chi tiết tự chi'}
+                    </button>
+
+                    {isExpanded && (
+                      <div className="mt-3 space-y-3 text-xs">
+                        {groupRows.length > 0 && (
+                          <div className="space-y-1 rounded-lg border border-slate-800 bg-slate-900/50 p-3">
+                            <p className="font-semibold text-slate-300">Theo nhóm chi</p>
+                            {groupRows.map((row) => (
+                              <div key={row.code} className="flex justify-between gap-2 text-slate-400">
+                                <span>{row.label}</span>
+                                <span className="font-medium tabular-nums text-slate-200">{formatMoney(row.amount)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {refundableAdvances.length > 0 && (
+                          <div className="space-y-1.5">
+                            <p className="font-semibold text-slate-300">Các khoản tự chi (hoàn lại khi có doanh thu)</p>
+                            <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800 bg-slate-900/40">
+                              {refundableAdvances.map((adv) => {
+                                const remaining = Number(adv.advanced) - Number(adv.refunded);
+                                return (
+                                  <li key={adv.ledger_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                                    <span className="text-slate-300">
+                                      {adv.category} · <span className="text-slate-400">{adv.month_period}</span> · <strong className="tabular-nums text-amber-300">{formatMoney(remaining)}</strong>
+                                    </span>
+                                    {canPay && remaining > 0 && (
+                                      <button type="button" className="admin-button-secondary" onClick={() => onRefund(adv)}>
+                                        Hoàn tiền tự chi
+                                      </button>
+                                    )}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             );
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

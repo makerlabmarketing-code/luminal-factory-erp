@@ -1,5 +1,7 @@
 import { isLinkedPayrollLedger } from './payroll-ledger-link';
-import type { AdminLedgerMutationInput, FinancialLedgerEntry } from './types/finance';
+import type { AdminLedgerMutationInput, ExpenseGroup, FinancialLedgerEntry } from './types/finance';
+
+const VALID_EXPENSE_GROUPS = new Set<ExpenseGroup>(['PAYROLL', 'MATERIAL', 'OTHER']);
 
 export const UNKNOWN_BENEFICIARY_LABEL = 'Chưa xác định';
 
@@ -34,6 +36,13 @@ export function validateAdminLedgerMutation(body: Record<string, unknown>): Admi
   const payerEmployeeId = optionalId(body.payerEmployeeId);
   const projectId = optionalId(body.projectId);
   const idempotencyKey = optionalText(body.idempotencyKey, 200);
+  const rawExpenseGroup = optionalText(body.expenseGroup, 32);
+  const expenseGroup = rawExpenseGroup && VALID_EXPENSE_GROUPS.has(rawExpenseGroup as ExpenseGroup)
+    ? (rawExpenseGroup as ExpenseGroup)
+    : null;
+  if (rawExpenseGroup && !expenseGroup) {
+    fieldErrors.expenseGroup = 'Nhóm chi không hợp lệ.';
+  }
 
   if (!type) fieldErrors.type = 'Vui lòng chọn loại giao dịch.';
   if (!category) fieldErrors.category = 'Vui lòng nhập khoản mục.';
@@ -81,6 +90,7 @@ export function validateAdminLedgerMutation(body: Record<string, unknown>): Admi
     requestedBy: optionalText(body.requestedBy, 200),
     isPaid: body.isPaid === true,
     expenseSourceId: optionalText(body.expenseSourceId, 100),
+    expenseGroup: type === 'CHI_PHI' || type === 'CHI_TIEU' ? expenseGroup : null,
     idempotencyKey,
   };
 }

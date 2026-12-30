@@ -2,9 +2,10 @@
 import { CONFIRM_PAID_LABEL } from '../../../../lib/financeExpenseWorkflow';
 import { SALARY_EMAIL_LABELS, isSalaryLedger } from '@/lib/salary-payment';
 import { isLinkedPayrollLedger, isZeroPayrollObligation } from '@/lib/payroll-ledger-link';
+import { EXPENSE_GROUP_LABELS } from '@/lib/system-metadata-defaults';
 import { CommonTable, TableRowActions } from '@/component/data-table/CommonTable';
 import { Fragment, useState } from 'react';
-import { Check, Edit2, QrCode, Lock, ChevronDown, ChevronRight, X, ArrowDownLeft, ArrowUpRight, RefreshCcw } from 'lucide-react';
+import { Check, Edit2, QrCode, Lock, X, ArrowDownLeft, ArrowUpRight, RefreshCcw } from 'lucide-react';
 import type { FinancialLedgerEntry, PersonalAdvance } from '@/lib/types/finance';
 
 type LedgerRow = FinancialLedgerEntry & { linkedChild?: FinancialLedgerEntry | null };
@@ -40,16 +41,15 @@ export function LedgerTableHeader({ allSelected = false, partiallySelected = fal
   return (
     <thead>
       <tr>
-        <th scope="col" className="w-[7%]">
+        <th scope="col" className="w-[6%]">
           {onSelectAll ? <input type="checkbox" aria-label="Chọn tất cả giao dịch trên trang" checked={allSelected}
             ref={node => { if (node) node.indeterminate = partiallySelected; }}
             onChange={event => onSelectAll(event.target.checked)} /> : <span className="sr-only">Chọn</span>}
         </th>
-        <th scope="col" className="w-[30%]">Khoản mục</th>
-        <th scope="col" className="w-[14%]">Người thực hiện</th>
-        <th scope="col" className="w-[14%]">Người hưởng lợi</th>
-        <th scope="col" className="w-[13%]">Trạng thái quỹ</th>
-        <th scope="col" className="w-[10%] text-right">Số tiền</th>
+        <th scope="col" className="w-[42%]">Nội dung</th>
+        <th scope="col" className="w-[20%]">Liên quan</th>
+        <th scope="col" className="w-[16%]">Trạng thái</th>
+        <th scope="col" className="w-[16%] text-right">Số tiền</th>
       </tr>
     </thead>
   );
@@ -65,12 +65,17 @@ const badgeTone = {
 
 const rowAction = 'admin-button-secondary px-3';
 
+function shortPersonName(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts[parts.length - 1] || name;
+}
+
 function ledgerStatus(row: FinancialLedgerEntry): { label: string; tone: keyof typeof badgeTone } {
   if (row.cancelled_at) return { label: isLinkedPayrollLedger(row) ? 'Đã thay thế' : 'Đã xóa', tone: 'neutral' };
   if (isZeroPayrollObligation(row)) return { label: 'Không phát sinh thanh toán', tone: 'neutral' };
   if (row.type === 'HOAN_UNG') {
     switch (row.reimbursement_status) {
-      case 'PAID': return { label: 'Đã thanh toán', tone: 'success' };
+      case 'PAID': return { label: 'Đã trả', tone: 'success' };
       case 'APPROVED': return { label: 'Đã duyệt', tone: 'info' };
       case 'REJECTED': return { label: 'Đã từ chối', tone: 'error' };
       default: return { label: 'Chờ duyệt', tone: 'pending' };
@@ -81,7 +86,7 @@ function ledgerStatus(row: FinancialLedgerEntry): { label: string; tone: keyof t
   if (row.source_type === 'MONTHLY_CAPITAL' || row.type === 'VON_GOP' || row.type === 'DOANH_THU') {
     return { label: row.is_paid ? 'Đã thu' : 'Chờ thu', tone };
   }
-  return { label: row.is_paid ? 'Đã trả' : isLinkedPayrollLedger(row) ? 'Chưa trả' : 'Treo nợ', tone };
+  return { label: row.is_paid ? 'Đã trả' : 'Chưa trả', tone };
 }
 
 function LedgerStatusBadge({ row }: { row: FinancialLedgerEntry }) {
@@ -100,7 +105,6 @@ export default function LedgerTable({
   activeReimbursementActionId,
   onTransitionReimbursement,
 }: LedgerTableProps) {
-  const [expandedRows, setExpandedRows] = useState<Set<number | string>>(new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const selectedRows = data.filter(row => selectedIds.has(String(row.id)));
   const allSelected = data.length > 0 && selectedRows.length === data.length;
@@ -112,15 +116,6 @@ export default function LedgerTable({
     else next.delete(id);
     return next;
   });
-
-  const toggleRow = (id: number | string) => {
-    setExpandedRows(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
 
   const renderSelectedRowActions = (l: LedgerRow) => {
     const isOrphanedCounterEntry = l.type === 'VON_GOP' && /^\[(Đối ứng|Hủy đối ứng)\]/.test(l.category || '');
@@ -137,12 +132,11 @@ export default function LedgerTable({
     && (!salaryMailEnabled || !isSalaryLedger(l) || reimbursementCapabilities.canPay)
     && (!l.is_paid || (!activityEnabled && !monthlyCapital));
     const isIncome = monthlyCapital || l.type === 'VON_GOP' || l.type === 'DOANH_THU';
-    const isInKind = l.type === 'VON_GOP' && l.sub_type === 'HIEN_VAT';
-    const paymentAction = l.is_paid ? 'Đánh dấu chưa tất toán' : isInKind ? 'Xác nhận ghi nhận vốn' : isIncome ? 'Xác nhận đã thu' : CONFIRM_PAID_LABEL;
+    const paymentAction = l.is_paid ? 'Đánh dấu chưa trả' : isIncome ? 'Xác nhận đã thu' : CONFIRM_PAID_LABEL;
     return (
       <TableRowActions renderActions={function renderRowActions() { return <>
                     {personalAdvances && canUpdate && linkedPayroll && l.is_paid && !l.cancelled_at && !Number(personalAdvance?.refunded) &&
-                      <button type="button" className={rowAction} onClick={() => onChangeSource?.(l)}>Đổi nguồn chi</button>}
+                      <button type="button" className={rowAction} onClick={() => onChangeSource?.(l)}>Đổi người trả</button>}
                     {generatedAdvance ? null : l.cancelled_at ? (canManageTestRecords && isReimbursement && !l.source_type && !l.source_reference ? <button type="button" onClick={() => onTestArchive(l)} className={rowAction}><RefreshCcw className="h-3.5 w-3.5" />Khôi phục</button> : null) : isReimbursement ? (
                       l.reimbursement_status === 'PAID' && activityEnabled && canUpdate ? (
                         <button type="button" onClick={()=>onOpenEdit(l)} className={rowAction}>Điều chỉnh</button>
@@ -190,16 +184,41 @@ export default function LedgerTable({
     (item.category || '').replace(/^\[(Đối ứng|Hủy đối ứng)\]\s*/, '');
 
   const getTypeBadge = (item: FinancialLedgerEntry) => {
+    if (isLinkedPayrollLedger(item) || item.expense_group === 'PAYROLL') {
+      return <span className="inline-flex items-center gap-1 text-rose-300"><ArrowUpRight className="h-3 w-3" /> Lương</span>;
+    }
     if (item.type === 'HOAN_UNG') {
       return <span className="inline-flex items-center gap-1 text-cyan-300"><RefreshCcw className="h-3 w-3" /> Hoàn ứng</span>;
     }
-    switch(item.type) {
+    if (item.source_type === 'PERSONAL_ADVANCE_REFUND') {
+      return <span className="inline-flex items-center gap-1 text-blue-300"><RefreshCcw className="h-3 w-3" /> Hoàn tiền tự chi</span>;
+    }
+    switch (item.type) {
       case 'CHI_PHI':
-      case 'CHI_TIEU': return <span className="inline-flex items-center gap-1 text-rose-300"><ArrowUpRight className="h-3 w-3" /> Khoản chi</span>;
-      case 'VON_GOP': return <span className="inline-flex items-center gap-1 text-emerald-300"><ArrowDownLeft className="h-3 w-3" /> {item.sub_type === 'HIEN_VAT' ? 'Ghi nhận vốn hiện vật' : 'Góp vốn'}</span>;
-      case 'DOANH_THU': return <span className="inline-flex items-center gap-1 text-amber-300"><ArrowDownLeft className="h-3 w-3" /> Khoản thu</span>;
+      case 'CHI_TIEU': return <span className="inline-flex items-center gap-1 text-rose-300"><ArrowUpRight className="h-3 w-3" /> Chi</span>;
+      case 'VON_GOP': return <span className="inline-flex items-center gap-1 text-emerald-300"><ArrowDownLeft className="h-3 w-3" /> Góp vào tiền chung</span>;
+      case 'DOANH_THU': return <span className="inline-flex items-center gap-1 text-amber-300"><ArrowDownLeft className="h-3 w-3" /> Thu</span>;
       default: return <span>Giao dịch</span>;
     }
+  };
+
+  const renderRelatedPeople = (row: LedgerRow, selfPaidPerson: string | null) => {
+    const lines: string[] = [];
+    if (row.type === 'VON_GOP' || row.source_type === 'MONTHLY_CAPITAL') {
+      const contributor = row.payer_name || row.requested_by;
+      if (contributor) lines.push(`Người góp: ${contributor}`);
+    } else {
+      const recipient = row.beneficiary_name && row.beneficiary_name !== 'Chưa xác định' ? row.beneficiary_name : null;
+      if (recipient) lines.push(`Nhận: ${recipient}`);
+      if (selfPaidPerson) lines.push(`Trả hộ: ${selfPaidPerson}`);
+    }
+    if (row.approver_name) lines.push(`Duyệt: ${row.approver_name}`);
+    if (lines.length === 0) return <span className="text-slate-500">—</span>;
+    return (
+      <div className="space-y-0.5 text-xs text-slate-300">
+        {lines.map((line) => <span key={line} className="block">{line}</span>)}
+      </div>
+    );
   };
 
   return (
@@ -214,71 +233,59 @@ export default function LedgerTable({
         {selectedRows.length > 0 && <button type="button" onClick={() => setSelectedIds(new Set())} className="admin-button-secondary">Bỏ chọn</button>}
       </section>
       <div className="overflow-x-auto">
-        <CommonTable className="min-w-[980px]">
+        <CommonTable className="min-w-[820px]">
           <LedgerTableHeader allSelected={allSelected} partiallySelected={partiallySelected}
             onSelectAll={checked => setSelectedIds(new Set(checked ? data.map(row => String(row.id)) : []))} />
-      <tbody>
-        {data.map((l) => {
-          // Lấy bản ghi con từ thuộc tính linkedChild (đã được page.tsx gán vào)
-          const child = l.linkedChild;
-          const hasChild = !!child;
-          const isExpanded = expandedRows.has(l.id);
+          <tbody>
+            {data.map((l) => {
+              const personalAdvance = personalAdvances?.find(item => String(item.ledger_id) === String(l.id));
+              const selfPaidPerson = personalAdvance?.person || (l.linkedChild?.requested_by ?? null);
+              const isIncome = l.type === 'VON_GOP' || l.type === 'DOANH_THU' || l.source_type === 'MONTHLY_CAPITAL';
+              const isExpense = l.type === 'CHI_PHI' || l.type === 'CHI_TIEU' || l.type === 'HOAN_UNG' || l.source_type === 'PERSONAL_ADVANCE_REFUND';
+              const amountText = `${isIncome ? '+' : isExpense ? '-' : ''}${Number(l.amount).toLocaleString('vi-VN')} đ`;
 
-          const monthlyCapital = l.source_type === 'MONTHLY_CAPITAL';
-          const personalAdvance = personalAdvances?.find(item => String(item.ledger_id) === String(l.id));
-          const childRowId = `ledger-counter-${l.id}`;
-
-          return (
-            <Fragment key={l.id}>
-              <tr className={l.cancelled_at || isExpanded ? 'bg-slate-950/35' : undefined}>
-                <td className="text-center"><input type="checkbox" aria-label={`Chọn giao dịch ${getDisplayCategory(l)}`} checked={selectedIds.has(String(l.id))}
-                  onChange={event => toggleSelected(String(l.id), event.target.checked)} /></td>
-                <td>
-                  <p className="break-words font-semibold leading-5 text-slate-100">{getDisplayCategory(l)}</p>
-                  {personalAdvance && <p className="mt-1 text-[11px] text-amber-300">{personalAdvance.person} ứng trước</p>}
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className={`admin-badge ${badgeTone.neutral}`}>{getTypeBadge(l)}</span>
-                    {Boolean(l.attachments?.length) && (
-                      <span className={`admin-badge whitespace-nowrap ${badgeTone.neutral}`}>{l.attachments?.length} chứng từ</span>
-                    )}
-                    {hasChild && (
-                      <button type="button" aria-expanded={isExpanded} aria-controls={isExpanded ? childRowId : undefined}
-                        onClick={() => toggleRow(l.id)} className="ledger-counter-toggle inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 font-medium text-blue-300 hover:bg-blue-500/10 hover:text-blue-200">
-                        {isExpanded ? <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
-                        Vốn kèm
-                      </button>
-                    )}
-                  </div>
-                </td>
-                <td className="max-w-[180px] break-words p-4 text-slate-400">{monthlyCapital && <span className="block">Người góp: {l.payer_name || l.requested_by || 'Chưa xác định'}</span>}{!monthlyCapital && !l.payroll_settler_name && !l.approver_name && !l.payment_confirmer_name && 'Chưa ghi nhận'}{l.payroll_settler_name && <span className="mt-1 block text-[10px]">Chốt lương: {l.payroll_settler_name}</span>}{l.approver_name && <span className="mt-1 block text-[10px]">Duyệt: {l.approver_name}</span>}{l.payment_confirmer_name && <span className="mt-1 block text-[10px]">{monthlyCapital ? 'Xác nhận thu' : 'Thanh toán'}: {l.payment_confirmer_name}</span>}</td>
-                <td className="max-w-[180px] break-words p-4 text-slate-300">{monthlyCapital ? 'Quỹ chung' : l.beneficiary_name || 'Chưa xác định'}</td>
-                <td>
-                  <LedgerStatusBadge row={l} />
-                  {l.salaryEmailStatus && <p className="mt-1 text-[10px] text-slate-400">{SALARY_EMAIL_LABELS[l.salaryEmailStatus]}</p>}
-                </td>
-                <td className="whitespace-nowrap text-right font-semibold tabular-nums text-slate-100">{Number(l.amount).toLocaleString('vi-VN')} đ</td>
-                
-              </tr>
-
-              {child && isExpanded && (
-                <tr id={childRowId} className="bg-slate-950/35 text-slate-400">
-                  <td aria-hidden="true" />
-                  <td>
-                    <div className="ml-1 border-l-2 border-slate-600 pl-3">
-                      <p className="break-words font-medium leading-5 text-slate-200">{getDisplayCategory(child)}</p>
-                      <span className={`admin-badge mt-1 ${badgeTone.neutral}`}>{getTypeBadge(child)}</span>
-                    </div>
-                  </td>
-                  <td>Hệ thống</td>
-                  <td>Không áp dụng</td>
-                  <td><LedgerStatusBadge row={child} /></td>
-                  <td className="whitespace-nowrap text-right font-semibold tabular-nums">{Number(child.amount).toLocaleString('vi-VN')} đ</td>
-                </tr>
-              )}
-            </Fragment>
-          );
-        })}
-      </tbody>
+              return (
+                <Fragment key={l.id}>
+                  <tr className={l.cancelled_at ? 'bg-slate-950/35 opacity-75' : undefined}>
+                    <td className="text-center">
+                      <input type="checkbox" aria-label={`Chọn giao dịch ${getDisplayCategory(l)}`} checked={selectedIds.has(String(l.id))}
+                        onChange={event => toggleSelected(String(l.id), event.target.checked)} />
+                    </td>
+                    <td>
+                      <p className="break-words font-semibold leading-5 text-slate-100">{getDisplayCategory(l)}</p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className={`admin-badge ${badgeTone.neutral}`}>{getTypeBadge(l)}</span>
+                        {isExpense && l.source_type !== 'PERSONAL_ADVANCE_REFUND' && (
+                          <span className={`admin-badge ${selfPaidPerson ? badgeTone.pending : badgeTone.neutral}`}>
+                            {selfPaidPerson ? `${shortPersonName(selfPaidPerson)} tự chi` : 'Tiền chung'}
+                          </span>
+                        )}
+                        {l.expense_group && l.expense_group !== 'PAYROLL' && (
+                          <span className={`admin-badge ${badgeTone.neutral}`}>{EXPENSE_GROUP_LABELS[l.expense_group]}</span>
+                        )}
+                        {l.month_period && (
+                          <span className="text-slate-400">· T{l.month_period}</span>
+                        )}
+                        {Boolean(l.attachments?.length) && (
+                          <span className={`admin-badge whitespace-nowrap ${badgeTone.neutral}`}>{l.attachments?.length} chứng từ</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="max-w-[200px] break-words p-4">
+                      {renderRelatedPeople(l, selfPaidPerson)}
+                    </td>
+                    <td>
+                      <LedgerStatusBadge row={l} />
+                      {l.salaryEmailStatus && <p className="mt-1 text-[10px] text-slate-400">{SALARY_EMAIL_LABELS[l.salaryEmailStatus]}</p>}
+                    </td>
+                    <td className={`whitespace-nowrap text-right text-sm font-bold tabular-nums ${isIncome ? 'text-emerald-400' : isExpense ? 'text-rose-300' : 'text-slate-100'}`}>
+                      {amountText}
+                    </td>
+                  </tr>
+                </Fragment>
+              );
+            })}
+          </tbody>
         </CommonTable>
       </div>
     </div>

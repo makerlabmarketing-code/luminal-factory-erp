@@ -19,7 +19,41 @@ export interface SystemMetadataCategory {
 export const FINANCIAL_TRANSACTION_TYPE_METADATA_NAME = 'Danh mục Nghiệp vụ';
 export const CAPITAL_CONTRIBUTION_TYPE_METADATA_NAME = 'Danh mục Hình thức Góp vốn';
 export const EXPENSE_CATEGORY_METADATA_NAME = 'Danh mục Loại Chi Tiêu';
+export const EXPENSE_GROUP_DEFAULT_PAYER_METADATA_NAME = 'Người trả mặc định theo nhóm chi';
 export const BANK_DIRECTORY_METADATA_NAME = 'Danh mục Ngân hàng';
+
+export const EXPENSE_GROUP_LABELS = {
+  PAYROLL: 'Lương nhân sự',
+  MATERIAL: 'Vật tư – nguyên liệu',
+  OTHER: 'Chi khác',
+  UNCLASSIFIED: 'Chưa phân loại',
+} as const;
+
+export const DEFAULT_EXPENSE_GROUP_DEFAULTS = [
+  { code: 'PAYROLL', label: 'Lương nhân sự', shareholderId: null },
+  { code: 'MATERIAL', label: 'Vật tư – nguyên liệu', shareholderId: null },
+  { code: 'OTHER', label: 'Chi khác', shareholderId: null },
+] as const;
+
+export function normalizeExpenseGroupDefaults(
+  value: unknown,
+): Array<{ code: 'PAYROLL' | 'MATERIAL' | 'OTHER'; label: string; shareholderId: number | null }> {
+  const byCode = new Map<'PAYROLL' | 'MATERIAL' | 'OTHER', { code: 'PAYROLL' | 'MATERIAL' | 'OTHER'; label: string; shareholderId: number | null }>();
+  if (Array.isArray(value)) {
+    for (const row of value) {
+      if (!row || typeof row !== 'object') continue;
+      const item = row as Record<string, unknown>;
+      const code = item.code === 'PAYROLL' || item.code === 'MATERIAL' || item.code === 'OTHER' ? item.code : null;
+      if (!code) continue;
+      const rawId = item.shareholder_id ?? item.shareholderId;
+      const parsedId = rawId == null || rawId === '' ? null : Number(rawId);
+      const shareholderId = parsedId != null && Number.isSafeInteger(parsedId) && parsedId > 0 ? parsedId : null;
+      const label = typeof item.label === 'string' && item.label.trim() ? item.label.trim() : EXPENSE_GROUP_LABELS[code];
+      byCode.set(code, { code, label, shareholderId });
+    }
+  }
+  return DEFAULT_EXPENSE_GROUP_DEFAULTS.map((fallback) => byCode.get(fallback.code) ?? { ...fallback });
+}
 
 export const DEFAULT_FINANCIAL_TRANSACTION_TYPES: readonly SystemMetadataOption[] = [
   { code: 'CHI_PHI', label: '❌ Chi phí vận hành' },
