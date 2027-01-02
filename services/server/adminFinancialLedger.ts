@@ -18,9 +18,20 @@ import {
   CAPITAL_CONTRIBUTION_TYPE_METADATA_NAME,
   DEFAULT_CAPITAL_CONTRIBUTION_TYPES,
   DEFAULT_FINANCIAL_TRANSACTION_TYPES,
+  EXPENSE_GROUP_DEFAULT_PAYER_METADATA_NAME,
   FINANCIAL_TRANSACTION_TYPE_METADATA_NAME,
+  normalizeExpenseGroupDefaults,
   normalizeSystemMetadataOptions,
 } from '@/lib/system-metadata-defaults';
+import {
+  buildMonthlyBreakdowns,
+  buildShareholderContributions,
+  compareReportingPeriods,
+  computeCommonFundBalance,
+  previousMonthPeriod,
+  quarterMonths,
+} from '@/services/financialReportingService';
+import type { LedgerPeriodMode } from '@/lib/types/finance';
 import { AuthFlowError, hasPermission, isSystemOwner, listGrantedPermissions, requireWorkspaceAccess, type AuthContext } from './auth';
 
 const FINANCE_EVIDENCE_BUCKET = 'finance-evidence';
@@ -186,6 +197,7 @@ function mutationColumns(
     beneficiary_external_name: input.beneficiaryExternalName,
     payer_employee_id: input.payerEmployeeId,
     payment_status: input.isPaid ? 'PAID' : 'UNPAID',
+    ...(input.expenseGroup !== undefined ? { expense_group: input.expenseGroup } : {}),
     updated_at: new Date().toISOString(),
   };
   return mode === 'create'
@@ -274,7 +286,39 @@ async function attachmentDtos(ledgerIds: Array<number | string>): Promise<Map<st
   return result;
 }
 
-export async function listAdminFinancialLedger(monthPeriod: string) {
+export interface ListAdminFinancialLedgerQuery {
+  mode?: LedgerPeriodMode;
+  month?: string;
+  year?: number;
+  quarter?: 1 | 2 | 3 | 4;
+}
+
+async function fetchCommonFundBalance(admin: ReturnType<typeof createSupabaseAdminClient>): Promise<number> {
+  const { data, error } = await admin
+    .from('financial_ledger')
+    .select('id, type, sub_type, amount, is_paid, cancelled_at, source_type')
+    .is('cancelled_at', null)
+    .eq('is_paid', true);
+  if (error) persistenceError('Không thể tính số dư Tiền chung hiện có.');
+  return computeCommonFundBalance((data || []) as unknown as FinancialLedgerEntry[]);
+}
+
+async function assertCommonFundSufficient(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  expenseAmount: number,
+): Promise<void> {
+  const balance = await fetchCommonFundBalance(admin);
+  if (expenseAmount > balance) {
+    throw new AuthFlowError({
+      status: 400,
+      code: 'payload_validation_failed',
+      message: `Tiền chung chỉ còn ${balance.toLocaleString('vi-VN')} đ. Chọn Duy hoặc Hà tự chi.`,
+      failureStage: 'validation',
+    });
+  }
+}
+
+export async function listAdminFinancialLedger(monthPeriodOrQuery: string | ListAdminFinancialLedgerQuery) {
   const startedAt = performance.now();
   const auth = await requireWorkspaceAccess('ADMIN_WORKSPACE', { allowLegacyAdminFallback: true });
   const grantedPermissions = await listGrantedPermissions(auth, [
@@ -296,19 +340,50 @@ export async function listAdminFinancialLedger(monthPeriod: string) {
   if (!grantedPermissions.permissionCodes.includes('FINANCE_VIEW')) {
     throw new AuthFlowError({ status: 403, code: 'permission_forbidden', message: 'Bạn không có quyền xem sổ thu chi.', failureStage: 'permission_check' });
   }
-  if (!/^(0[1-9]|1[0-2])\/\d{4}$/.test(monthPeriod)) {
-    throw new AuthFlowError({ status: 400, code: 'payload_validation_failed', message: 'Kỳ báo cáo không hợp lệ.', failureStage: 'validation' });
+
+  const queryOptions: ListAdminFinancialLedgerQuery = typeof monthPeriodOrQuery === 'string'
+    ? { mode: 'month', month: monthPeriodOrQuery }
+    : monthPeriodOrQuery;
+  const mode: LedgerPeriodMode = queryOptions.mode === 'quarter' || queryOptions.mode === 'all' ? queryOptions.mode : 'month';
+
+  let targetMonths: string[] | null = null;
+  let prevMonth: string | null = null;
+  if (mode === 'month') {
+    const monthPeriod = queryOptions.month || '';
+    if (!/^(0[1-9]|1[0-2])\/\d{4}$/.test(monthPeriod)) {
+      throw new AuthFlowError({ status: 400, code: 'payload_validation_failed', message: 'Kỳ báo cáo không hợp lệ.', failureStage: 'validation' });
+    }
+    targetMonths = [monthPeriod];
+    prevMonth = previousMonthPeriod(monthPeriod);
+  } else if (mode === 'quarter') {
+    const year = Number(queryOptions.year);
+    const quarter = Number(queryOptions.quarter) as 1 | 2 | 3 | 4;
+    if (!Number.isSafeInteger(year) || year < 2000 || year > 2100 || ![1, 2, 3, 4].includes(quarter)) {
+      throw new AuthFlowError({ status: 400, code: 'payload_validation_failed', message: 'Quý báo cáo không hợp lệ.', failureStage: 'validation' });
+    }
+    targetMonths = quarterMonths(year, quarter);
   }
+
   const admin = createSupabaseAdminClient();
   const baseColumns = 'id, type, sub_type, category, amount, bill_url, requested_by, is_paid, month_period, created_at, cancelled_at';
   const extendedColumns = ', updated_at, transaction_date, description, project_id, beneficiary_employee_id, beneficiary_external_name, payer_employee_id, creator_employee_id, approver_employee_id, payment_confirmer_employee_id, reimbursement_requester_employee_id, reimbursement_status, rejection_reason, source_type, source_reference, idempotency_key';
-  let ledgerQuery = admin
-    .from('financial_ledger')
-    .select(baseColumns + (extendedLedgerEnabled() ? extendedColumns : ''))
-    .eq('month_period', monthPeriod)
-    .order('id', { ascending: false });
-  if (!isSystemOwner(auth.employee)) ledgerQuery = ledgerQuery.is('cancelled_at', null);
-  const { data, error } = await ledgerQuery;
+
+  const buildLedgerQuery = (includeExpenseGroup: boolean) => {
+    let q = admin
+      .from('financial_ledger')
+      .select(baseColumns + (extendedLedgerEnabled() ? extendedColumns : '') + (includeExpenseGroup ? ', expense_group' : ''))
+      .order('id', { ascending: false });
+    if (targetMonths) {
+      q = targetMonths.length === 1 ? q.eq('month_period', targetMonths[0]) : q.in('month_period', targetMonths);
+    }
+    if (!isSystemOwner(auth.employee)) q = q.is('cancelled_at', null);
+    return q;
+  };
+
+  let { data, error } = await buildLedgerQuery(true);
+  if (error?.code === '42703') {
+    ({ data, error } = await buildLedgerQuery(false));
+  }
   if (error) persistenceError('Không tải được sổ thu chi.');
 
   const rows = (data || []) as unknown as FinancialLedgerEntry[];
@@ -316,7 +391,11 @@ export async function listAdminFinancialLedger(monthPeriod: string) {
     let query = admin
       .from('system_metadata')
       .select('name, data')
-      .in('name', [FINANCIAL_TRANSACTION_TYPE_METADATA_NAME, CAPITAL_CONTRIBUTION_TYPE_METADATA_NAME]);
+      .in('name', [
+        FINANCIAL_TRANSACTION_TYPE_METADATA_NAME,
+        CAPITAL_CONTRIBUTION_TYPE_METADATA_NAME,
+        EXPENSE_GROUP_DEFAULT_PAYER_METADATA_NAME,
+      ]);
     if (process.env.SYSTEM_RECORD_LIFECYCLE_ENABLED === 'true') query = query.eq('is_active', true);
     const { data: metadataRows, error: metadataError } = await query;
     if (metadataError) persistenceError('Không tải được danh mục tài chính.');
@@ -330,8 +409,21 @@ export async function listAdminFinancialLedger(monthPeriod: string) {
         metadata.get(CAPITAL_CONTRIBUTION_TYPE_METADATA_NAME),
         DEFAULT_CAPITAL_CONTRIBUTION_TYPES,
       ),
+      expenseGroupDefaults: normalizeExpenseGroupDefaults(
+        metadata.get(EXPENSE_GROUP_DEFAULT_PAYER_METADATA_NAME),
+      ),
     };
   })();
+
+  const allActiveLedgerPromise = (async () => {
+    const { data: allRows, error: allError } = await admin
+      .from('financial_ledger')
+      .select('id, type, sub_type, category, amount, requested_by, is_paid, month_period, cancelled_at, source_type, source_reference, payer_employee_id')
+      .is('cancelled_at', null);
+    if (allError) return rows;
+    return (allRows || []) as unknown as FinancialLedgerEntry[];
+  })();
+
   const employeeIds = Array.from(new Set(rows.flatMap((row) => [row.beneficiary_employee_id, row.payer_employee_id, row.creator_employee_id, row.approver_employee_id, row.payment_confirmer_employee_id]).filter((id): id is number | string => id != null)));
   const employeeNamesPromise = (async () => {
     const employeeNames = new Map<string, string>();
@@ -362,12 +454,15 @@ export async function listAdminFinancialLedger(monthPeriod: string) {
   const canUsePaymentSources = grantedPermissions.permissionCodes.some(
     code => code === 'FINANCE_CREATE' || code === 'FINANCE_UPDATE' || code === 'FINANCE_PAY',
   );
-  const [employeeNames, attachments, projects, financeMetadata, paymentSources] = await Promise.all([
+  const [employeeNames, attachments, projects, financeMetadata, paymentSources, allActiveRows] = await Promise.all([
     employeeNamesPromise,
     attachmentDtos(rows.map((row) => row.id)),
     projectsPromise,
     financeMetadataPromise,
-    canUsePaymentSources ? admin.from('shareholders').select('id, name, status').order('id') : null,
+    canUsePaymentSources || grantedPermissions.permissionCodes.includes('FINANCE_VIEW')
+      ? admin.from('shareholders').select('id, name, status').order('id')
+      : null,
+    allActiveLedgerPromise,
   ]);
   if (paymentSources?.error) {
     console.warn('[admin-finance-payment-sources]', { code: paymentSources.error.code });
@@ -384,8 +479,31 @@ export async function listAdminFinancialLedger(monthPeriod: string) {
     isSystemOwner(auth.employee) && personalAdvancesEnabled() ? admin.rpc('list_personal_advances') : null,
   ]);
   if (advancesResult?.error) persistenceError('Không thể tải tiền cá nhân chờ hoàn.');
+
+  const personalAdvances = advancesResult ? (advancesResult.data || []) as PersonalAdvance[] : null;
+  const shareholderRows = paymentSources?.error ? null : paymentSources?.data ?? [];
+  const commonFundBalance = computeCommonFundBalance(allActiveRows);
+
+  const breakdownMonths = mode === 'quarter' && targetMonths
+    ? targetMonths
+    : mode === 'month' && targetMonths
+      ? (prevMonth ? [prevMonth, targetMonths[0]] : targetMonths)
+      : Array.from(new Set(allActiveRows.map((row) => row.month_period).filter((m): m is string => Boolean(m && /^(0[1-9]|1[0-2])\/\d{4}$/.test(m)))))
+        .sort((a, b) => compareReportingPeriods(b, a));
+
+  const monthlyBreakdowns = buildMonthlyBreakdowns(allActiveRows, personalAdvances, breakdownMonths);
+  const periodSet = targetMonths ? new Set(targetMonths) : null;
+  const shareholderContributionsPeriod = buildShareholderContributions(allActiveRows, personalAdvances, shareholderRows, periodSet);
+  const shareholderContributionsAllTime = buildShareholderContributions(allActiveRows, personalAdvances, shareholderRows, null);
+
   return {
     success: true as const,
+    mode,
+    commonFundBalance,
+    monthlyBreakdowns,
+    shareholderContributionsPeriod,
+    shareholderContributionsAllTime,
+    expenseGroupDefaults: financeMetadata.expenseGroupDefaults,
     salaryPaymentEmailEnabled: salaryPaymentEmailEnabled(),
     companyBankCode: process.env.COMPANY_BANK_CODE || 'MB',
     companyBankAccount: process.env.COMPANY_BANK_ACCOUNT || '',
@@ -397,13 +515,13 @@ export async function listAdminFinancialLedger(monthPeriod: string) {
     extendedSchemaEnabled: extendedLedgerEnabled(),
     attachmentsEnabled: extendedLedgerEnabled() && attachmentWritesEnabled(),
     projects,
-    paymentSourceRows: paymentSources?.error ? null : paymentSources?.data ?? [],
+    paymentSourceRows: canUsePaymentSources ? shareholderRows : null,
     reimbursementCapabilities: {
       currentEmployeeId: String(auth.employee.id),
       canApprove: grantedPermissions.permissionCodes.includes('FINANCE_APPROVE'),
       canPay: grantedPermissions.permissionCodes.includes('FINANCE_PAY'),
     },
-    personalAdvances: advancesResult ? (advancesResult.data || []) as PersonalAdvance[] : null,
+    personalAdvances,
     ledger: rows.map((row) => ({
       ...resolveLedgerPeople(row, employeeNames),
       salaryEmailStatus: emailStatuses.get(String(row.id)) || null,
@@ -424,12 +542,61 @@ export async function createAdminFinancialLedger(body: Record<string, unknown>) 
   const requestedBy = await requestedByForMutation(input);
   input = { ...input, requestedBy };
   const admin = createSupabaseAdminClient();
+  const isSelfPaidExpense = (input.type === 'CHI_PHI' || input.type === 'CHI_TIEU') && Boolean(input.expenseSourceId?.startsWith('SHAREHOLDER:'));
+  const isCommonFundExpense = (input.type === 'CHI_PHI' || input.type === 'CHI_TIEU') && input.isPaid && !isSelfPaidExpense;
+
+  if (isCommonFundExpense) {
+    await assertCommonFundSufficient(admin, input.amount);
+  }
+
   const primary = mutationColumns(input, auth, 'create');
-  const isSelfPaidExpense = input.type === 'CHI_PHI' && input.expenseSourceId?.startsWith('SHAREHOLDER:');
+
+  if (isSelfPaidExpense && personalAdvancesEnabled()) {
+    const shareholderId = Number(input.expenseSourceId!.slice('SHAREHOLDER:'.length));
+    let insertResult = await admin.from('financial_ledger').insert([primary]).select('id, type, category');
+    if (insertResult.error?.code === '42703' && 'expense_group' in primary) {
+      const { expense_group: _ignored, ...withoutGroup } = primary as Record<string, unknown>;
+      insertResult = await admin.from('financial_ledger').insert([withoutGroup]).select('id, type, category');
+    }
+    if (insertResult.error) {
+      if (insertResult.error.code === '23505') throw new AuthFlowError({ status: 409, code: 'payload_validation_failed', message: 'Giao dịch này đã được ghi trước đó.', failureStage: 'persistence' });
+      persistenceError('Không thể ghi sổ giao dịch.');
+    }
+    const created = insertResult.data?.[0];
+    if (created?.id != null) {
+      const { error: rpcError } = await admin.rpc('record_expense_personal_advance', {
+        p_ledger_id: Number(created.id),
+        p_shareholder_id: shareholderId,
+        p_actor_id: Number(auth.employee.id),
+      });
+      if (rpcError) {
+        if (rpcError.code === 'PGRST202' || rpcError.code === '42883') {
+          await admin.from('financial_ledger').insert([{
+            type: 'VON_GOP',
+            sub_type: 'HIEN_VAT',
+            category: `[Đối ứng] Vốn hiện vật: ${input.category}`,
+            amount: input.amount,
+            requested_by: requestedBy,
+            month_period: input.monthPeriod,
+            is_paid: true,
+          }]);
+        } else {
+          persistenceError('Đã ghi chi phí nhưng không thể liên kết tự chi cổ đông.');
+        }
+      }
+    }
+    return { success: true as const, ledgerId: created?.id };
+  }
+
   const rows = isSelfPaidExpense
     ? [primary, { type: 'VON_GOP', sub_type: 'HIEN_VAT', category: `[Đối ứng] Vốn hiện vật: ${input.category}`, amount: input.amount, requested_by: requestedBy, month_period: input.monthPeriod, is_paid: true }]
     : [primary];
-  const { data, error } = await admin.from('financial_ledger').insert(rows).select('id, type, category');
+  let { data, error } = await admin.from('financial_ledger').insert(rows).select('id, type, category');
+  if (error?.code === '42703' && 'expense_group' in primary) {
+    const { expense_group: _ignored, ...withoutGroup } = primary as Record<string, unknown>;
+    const fallbackRows = isSelfPaidExpense ? [withoutGroup, rows[1]] : [withoutGroup];
+    ({ data, error } = await admin.from('financial_ledger').insert(fallbackRows).select('id, type, category'));
+  }
   if (error) {
     if (error.code === '23505') throw new AuthFlowError({ status: 409, code: 'payload_validation_failed', message: 'Giao dịch này đã được ghi trước đó.', failureStage: 'persistence' });
     persistenceError('Không thể ghi sổ giao dịch.');
@@ -535,8 +702,12 @@ export async function setAdminFinancialLedgerPaid(ledgerId: number, isPaid: bool
     if (!isPaid || isZeroPayrollObligation(target)) resourceConflict('Phiếu lương này không phát sinh thanh toán hoặc không được chuyển về chưa trả.');
     if (!salaryPaymentEmailEnabled()) resourceConflict('Xác nhận thanh toán lương liên kết chưa sẵn sàng.');
     if (personalAdvancesEnabled() && isSystemOwner(auth.employee)) {
+      const shareholderId = personalAdvanceSource(expenseSource);
+      if (shareholderId === null && Number(target.amount) > 0) {
+        await assertCommonFundSufficient(admin, Number(target.amount));
+      }
       return confirmSalaryLedgerPayment(ledgerId, payrollMonthFromLedgerPeriod(target.month_period), {
-        shareholderId: personalAdvanceSource(expenseSource),
+        shareholderId,
       });
     }
     return confirmSalaryLedgerPayment(ledgerId, payrollMonthFromLedgerPeriod(target.month_period));
@@ -547,6 +718,9 @@ export async function setAdminFinancialLedgerPaid(ledgerId: number, isPaid: bool
   if (salaryPaymentEmailEnabled() && isSalaryLedger(target)) {
     if (!isPaid) resourceConflict('Không đổi khoản lương đã trả về chưa trả.');
     return confirmSalaryLedgerPayment(ledgerId, salaryMonth);
+  }
+  if (!target.is_paid && isPaid && (target.type === 'CHI_PHI' || target.type === 'CHI_TIEU') && Number(target.amount) > 0) {
+    await assertCommonFundSufficient(admin, Number(target.amount));
   }
   const values = extendedLedgerEnabled() ? { is_paid: isPaid, payment_status: isPaid ? 'PAID' : 'UNPAID', updated_at: new Date().toISOString(), ...(!target.is_paid && isPaid ? { payment_confirmer_employee_id: Number(auth.employee.id), paid_at: new Date().toISOString() } : {}) } : { is_paid: isPaid };
   const update = admin.from('financial_ledger').update(values).eq('id', ledgerId);

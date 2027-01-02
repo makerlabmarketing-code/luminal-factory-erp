@@ -35,7 +35,7 @@ describe('admin asynchronous loader stability', () => {
     expect(capital).toContain('activeLedgerRequest.current = request');
     expect(capital).toMatch(/if \(activeLedgerRequest.current !== request\) return;[\s\S]*applyLedgerResult\(ledgerResult\)/);
     expect(capital).toContain('if (activeLedgerRequest.current === request) setLoading(false)');
-    expect(capital).toContain('request?.month === selectedMonth && activeLedgerRequest.current === request');
+    expect(capital).toContain('request?.key === periodKey && activeLedgerRequest.current === request');
   });
 
   it('renders a dimensioned VietQR image through the Next image boundary', () => {

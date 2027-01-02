@@ -1,6 +1,21 @@
-import type { AdminLedgerMutationInput, FinancialLedgerEntry, PersonalAdvance, ShareholderPaymentSourceRow } from '@/lib/types/finance';
+import type {
+  AdminLedgerMutationInput,
+  ExpenseGroupDefaultPayer,
+  FinancialLedgerEntry,
+  LedgerPeriodMode,
+  MonthlyLedgerBreakdown,
+  PersonalAdvance,
+  ShareholderContributionSummary,
+  ShareholderPaymentSourceRow,
+} from '@/lib/types/finance';
 
-interface LedgerResponse {
+export interface LedgerResponse {
+  mode?: LedgerPeriodMode;
+  commonFundBalance: number;
+  monthlyBreakdowns: MonthlyLedgerBreakdown[];
+  shareholderContributionsPeriod: ShareholderContributionSummary[];
+  shareholderContributionsAllTime: ShareholderContributionSummary[];
+  expenseGroupDefaults: ExpenseGroupDefaultPayer[];
   canManageTestRecords: boolean;
   personalAdvances: PersonalAdvance[] | null;
   paymentSourceRows: ShareholderPaymentSourceRow[] | null;
@@ -23,6 +38,12 @@ interface LedgerResponse {
   message?: string;
 }
 
+export type LoadLedgerParams =
+  | string
+  | { mode: 'month'; month: string }
+  | { mode: 'quarter'; year: number; quarter: 1 | 2 | 3 | 4 }
+  | { mode: 'all' };
+
 export async function transitionAdminReimbursement(
   ledgerId: number | string,
   status: 'APPROVED' | 'REJECTED' | 'PAID',
@@ -42,8 +63,15 @@ async function payload(response: Response) {
   return body;
 }
 
-export async function loadAdminFinancialLedger(monthPeriod: string): Promise<LedgerResponse> {
-  const response = await fetch(`/api/admin/finance/ledger?month=${encodeURIComponent(monthPeriod)}`, { credentials: 'include', cache: 'no-store' });
+export async function loadAdminFinancialLedger(params: LoadLedgerParams): Promise<LedgerResponse> {
+  const query = typeof params === 'string'
+    ? `month=${encodeURIComponent(params)}`
+    : params.mode === 'quarter'
+      ? `mode=quarter&year=${encodeURIComponent(String(params.year))}&quarter=${encodeURIComponent(String(params.quarter))}`
+      : params.mode === 'all'
+        ? 'mode=all'
+        : `mode=month&month=${encodeURIComponent(params.month)}`;
+  const response = await fetch(`/api/admin/finance/ledger?${query}`, { credentials: 'include', cache: 'no-store' });
   return await payload(response) as unknown as LedgerResponse;
 }
 
